@@ -109,7 +109,14 @@ define_class!(
         #[unsafe(method(applicationActivityChanged:))]
         fn application_activity_changed(&self, notification: &NSNotification) {
             let active = &*notification.name() == unsafe { NSApplicationWillBecomeActiveNotification };
-            STATE.with(|state| state.active.set(active));
+            STATE.with(|state| {
+                state.active.set(active);
+                // App deactivation rather than resignKey, so the app's own
+                // open and save panels do not dismiss the attached window.
+                if !active && state.attached_origin.get().is_some() {
+                    state.order_out();
+                }
+            });
             DispatchQueue::main().exec_async(|| {
                 STATE.with(|state| {
                     if state.window().is_some_and(|window| !window.isVisible()) {
@@ -198,6 +205,7 @@ struct State {
     was_zoomed: Cell<bool>,
     normal_frame: Cell<Option<NSRect>>,
     space_behavior: Cell<Option<NSWindowCollectionBehavior>>,
+    attached_origin: Cell<Option<NSPoint>>,
     show_pending: Cell<bool>,
     active: Cell<bool>,
     reported_hidden: Cell<bool>,
@@ -221,6 +229,7 @@ thread_local! {
             was_zoomed: Cell::new(false),
             normal_frame: Cell::new(None),
             space_behavior: Cell::new(None),
+            attached_origin: Cell::new(None),
             show_pending: Cell::new(false),
             active: Cell::new(false),
             reported_hidden: Cell::new(false),
@@ -278,6 +287,13 @@ impl State {
         }
         #[allow(deprecated)]
         app.activateIgnoringOtherApps(true);
+    }
+
+    fn order_out(&self) {
+        let Some(window) = self.window() else { return };
+        self.show_pending.set(false);
+        self.restore_space_behavior();
+        window.orderOut(None);
     }
 
     fn finish_show(&self) {
@@ -573,6 +589,9 @@ pub fn ensure_initialized() -> Result<(), String> {
 pub fn show() -> Result<(), String> {
     on_main(|state, mtm| {
         let window = state.require_window()?;
+        if let Some(origin) = state.attached_origin.take() {
+            window.setFrameOrigin(origin);
+        }
         if window.isVisible() {
             window.makeKeyAndOrderFront(None);
             #[allow(deprecated)]
@@ -586,12 +605,62 @@ pub fn show() -> Result<(), String> {
 
 pub fn hide() -> Result<(), String> {
     on_main(|state, _| {
-        let window = state.require_window()?;
-        state.show_pending.set(false);
-        state.restore_space_behavior();
-        window.orderOut(None);
+        state.require_window()?;
+        state.order_out();
         Ok(())
     })
+}
+
+/// Shows the window hanging below the status item at [anchor], a screen frame,
+/// like a menu bar popover, or hides it when it is up. It leaves the Dock icon
+/// as it was, hides again when the app deactivates, and the next plain [show]
+/// puts it back where it was.
+pub fn toggle_attached(anchor: NSRect) -> Result<(), String> {
+    on_main(|state, mtm| {
+        let window = state.require_window()?;
+        if window.isVisible() || state.show_pending.get() {
+            state.order_out();
+            return Ok(());
+        }
+        if is_full_screen_window(&window) {
+            state.show_on_active_space(&window, mtm);
+            return Ok(());
+        }
+        let screens = NSScreen::screens(mtm);
+        let visible = screens
+            .iter()
+            .find(|screen| rects_intersect(screen.frame(), anchor))
+            .or_else(|| window.screen())
+            .map_or_else(|| window.frame(), |screen| screen.visibleFrame());
+        if state.attached_origin.get().is_none() {
+            state.attached_origin.set(Some(window.frame().origin));
+        }
+        window.setFrameOrigin(attached_origin(anchor, visible, window.frame().size));
+        state.show_on_active_space(&window, mtm);
+        Ok(())
+    })
+}
+
+const ATTACHED_GAP: f64 = 4.0;
+
+fn rects_intersect(a: NSRect, b: NSRect) -> bool {
+    a.origin.x < b.origin.x + b.size.width
+        && b.origin.x < a.origin.x + a.size.width
+        && a.origin.y < b.origin.y + b.size.height
+        && b.origin.y < a.origin.y + a.size.height
+}
+
+/// Centers [size] under [anchor] and keeps it inside [visible], all in
+/// AppKit's bottom-left screen coordinates.
+fn attached_origin(anchor: NSRect, visible: NSRect, size: NSSize) -> NSPoint {
+    let left = visible.origin.x + ATTACHED_GAP;
+    let right = visible.origin.x + visible.size.width - size.width - ATTACHED_GAP;
+    let x = (anchor.origin.x + anchor.size.width / 2.0 - size.width / 2.0)
+        .max(left)
+        .min(right.max(left));
+    let top = anchor.origin.y.min(visible.origin.y + visible.size.height) - ATTACHED_GAP;
+    let y = (top - size.height).max(visible.origin.y);
+    NSPoint::new(x, y)
 }
 
 pub fn is_visible() -> Result<bool, String> {
@@ -867,7 +936,24 @@ unsafe impl Send for PendingDrag {}
 
 #[cfg(test)]
 mod tests {
-    use super::argb_channels;
+    use super::{argb_channels, attached_origin};
+    use objc2_foundation::{NSPoint, NSRect, NSSize};
+
+    #[test]
+    fn attached_window_hangs_centred_below_the_status_item() {
+        let visible = NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(1440.0, 875.0));
+        let anchor = NSRect::new(NSPoint::new(700.0, 875.0), NSSize::new(40.0, 24.0));
+        let origin = attached_origin(anchor, visible, NSSize::new(400.0, 600.0));
+        assert_eq!((origin.x, origin.y), (520.0, 271.0));
+    }
+
+    #[test]
+    fn attached_window_stays_on_screen() {
+        let visible = NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(1440.0, 875.0));
+        let corner = NSRect::new(NSPoint::new(1410.0, 875.0), NSSize::new(30.0, 24.0));
+        let origin = attached_origin(corner, visible, NSSize::new(400.0, 1000.0));
+        assert_eq!((origin.x, origin.y), (1036.0, 0.0));
+    }
 
     #[test]
     fn argb_splits_into_alpha_red_green_blue() {

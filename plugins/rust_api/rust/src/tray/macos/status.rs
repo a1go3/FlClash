@@ -7,11 +7,11 @@ use objc2::{
 };
 use objc2_app_kit::{
     NSAttributedStringNSExtendedStringDrawing, NSAttributedStringNSStringDrawing, NSBitmapImageRep,
-    NSColor, NSEvent, NSFont, NSFontAttributeName, NSForegroundColorAttributeName, NSImage,
-    NSImageScaling, NSImageView, NSLayoutConstraint, NSLayoutConstraintOrientation,
-    NSLayoutPriorityRequired, NSResponder, NSStackView, NSStackViewDistribution, NSStatusBar,
-    NSStatusBarButton, NSStatusItem, NSStringDrawingOptions, NSUserInterfaceLayoutOrientation,
-    NSVariableStatusItemLength, NSView, NSViewNoIntrinsicMetric,
+    NSColor, NSEvent, NSEventModifierFlags, NSFont, NSFontAttributeName,
+    NSForegroundColorAttributeName, NSImage, NSImageScaling, NSImageView, NSLayoutConstraint,
+    NSLayoutConstraintOrientation, NSLayoutPriorityRequired, NSResponder, NSStackView,
+    NSStackViewDistribution, NSStatusBar, NSStatusBarButton, NSStatusItem, NSStringDrawingOptions,
+    NSUserInterfaceLayoutOrientation, NSVariableStatusItemLength, NSView, NSViewNoIntrinsicMetric,
 };
 use objc2_foundation::{
     NSArray, NSAttributedString, NSAttributedStringKey, NSData, NSDictionary, NSObject, NSPoint,
@@ -127,8 +127,19 @@ define_class!(
 
     impl ContentView {
         #[unsafe(method(mouseDown:))]
-        fn mouse_down(&self, _event: &NSEvent) {
-            emit(TraySignalKind::MenuRequested, 0);
+        fn mouse_down(&self, event: &NSEvent) {
+            if event.modifierFlags().contains(NSEventModifierFlags::Control) {
+                emit(TraySignalKind::MenuRequested, 0);
+                return;
+            }
+            // A left click hangs the window below the icon; before the window
+            // is set up, Dart shows it as an activation.
+            let attached = self
+                .window()
+                .is_some_and(|window| crate::window::toggle_attached(window.frame()).is_ok());
+            if !attached {
+                emit(TraySignalKind::IconActivated, 0);
+            }
         }
 
         #[unsafe(method(rightMouseDown:))]
