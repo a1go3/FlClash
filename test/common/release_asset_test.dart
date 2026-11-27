@@ -126,6 +126,7 @@ void main() {
 
   test('a rebuild tag keeps its number without a plus', () {
     expect(releaseVersionOfTag('v0.9.4'), '0.9.4');
+    expect(releaseVersionOfTag('pq-0.10.0'), '0.10.0');
     expect(releaseVersionOfTag('v0.9.4-rs.1+2'), '0.9.4-rs.1.2');
   });
 

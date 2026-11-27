@@ -15,7 +15,7 @@ enum ReleaseForm { setup, portable }
 /// GitHub rewrites `+` in asset names, so a rebuild tag such as
 /// `v0.9.4-rs.1+2` names its files `0.9.4-rs.1.2`.
 String releaseVersionOfTag(String tag) {
-  final version = tag.startsWith('v') ? tag.substring(1) : tag;
+  final version = tag.replaceFirst(RegExp('^(v|pq-)'), '');
   return version.replaceAll('+', '.');
 }
 

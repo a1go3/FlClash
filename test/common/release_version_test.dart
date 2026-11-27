@@ -60,6 +60,7 @@ void main() {
 
     test('accepts a version without the v and rejects what is no tag', () {
       expect(_v('1.2.3').compareTo(_v('v1.2.3')), 0);
+      expect(_v('pq-1.2.3').compareTo(_v('v1.2.3')), 0);
       expect(ReleaseVersion.tryParse('latest'), isNull);
       expect(ReleaseVersion.tryParse('v1.2'), isNull);
       expect(ReleaseVersion.tryParse('v1.2.3+build.1'), isNull);

@@ -18,8 +18,9 @@ final class ReleaseVersion implements Comparable<ReleaseVersion> {
   final List<String> prerelease;
   final int build;
 
+  // This fork tags its releases pq-X.Y.Z.
   static final _pattern = RegExp(
-    r'^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+(\d+))?$',
+    r'^(?:v|pq-)?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+(\d+))?$',
   );
 
   static ReleaseVersion? tryParse(String tag) {
