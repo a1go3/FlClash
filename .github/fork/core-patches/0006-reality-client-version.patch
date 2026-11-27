@@ -1,0 +1,143 @@
+From 8f32177f8c47908d36e0adb0d2563bd068ef1ef0 Mon Sep 17 00:00:00 2001
+From: a1go3 <116062404+a1go3@users.noreply.github.com>
+Date: Fri, 27 Nov 2026 22:32:40 +0300
+Subject: [PATCH] feat(reality): report a configurable client version in the
+ session ID
+
+mihomo always reported Xray 1.8.2 in the REALITY session ID, which a server with minClientVer rejects as an authentication failure while Xray's own clients, reporting their real version, pass. reality-opts gains client-version, X.Y.Z, defaulting to 1.8.2 as before.
+---
+ adapter/outbound/reality.go    |  8 ++++++++
+ component/tls/fragment_test.go | 15 +++++++++++++++
+ component/tls/reality.go       | 35 +++++++++++++++++++++++++++++++---
+ listener/inbound/vless_test.go |  6 ++++++
+ 4 files changed, 61 insertions(+), 3 deletions(-)
+
+diff --git a/adapter/outbound/reality.go b/adapter/outbound/reality.go
+index 70c7bc7..5edeb35 100644
+--- a/adapter/outbound/reality.go
++++ b/adapter/outbound/reality.go
+@@ -15,12 +15,20 @@ type RealityOptions struct {
+ 	ShortID   string `proxy:"short-id,omitempty"`
+ 
+ 	SupportX25519MLKEM768 bool `proxy:"support-x25519mlkem768,omitempty"`
++	// The Xray version, X.Y.Z, the ClientHello reports; a server with
++	// minClientVer rejects mihomo's own 1.8.2.
++	ClientVersion string `proxy:"client-version,omitempty"`
+ }
+ 
+ func (o RealityOptions) Parse() (*tlsC.RealityConfig, error) {
+ 	if o.PublicKey != "" {
+ 		config := new(tlsC.RealityConfig)
+ 		config.SupportX25519MLKEM768 = o.SupportX25519MLKEM768
++		version, err := tlsC.ParseRealityClientVersion(o.ClientVersion)
++		if err != nil {
++			return nil, err
++		}
++		config.ClientVersion = version
+ 
+ 		const x25519ScalarSize = 32
+ 		publicKey, err := base64.RawURLEncoding.DecodeString(o.PublicKey)
+diff --git a/component/tls/fragment_test.go b/component/tls/fragment_test.go
+index 12a85c7..096227e 100644
+--- a/component/tls/fragment_test.go
++++ b/component/tls/fragment_test.go
+@@ -149,3 +149,18 @@ func TestTheAppWideFragmentModeChangesWithoutARestart(t *testing.T) {
+ 	SetDefaultFragmentMode("off")
+ 	assert.Nil(t, DefaultFragmentConfig())
+ }
++
++func TestParseRealityClientVersion(t *testing.T) {
++	version, err := ParseRealityClientVersion("26.7.28")
++	require.NoError(t, err)
++	assert.Equal(t, [3]byte{26, 7, 28}, version)
++
++	version, err = ParseRealityClientVersion("")
++	require.NoError(t, err)
++	assert.Equal(t, [3]byte{1, 8, 2}, version)
++
++	for _, bad := range []string{"26.7", "26.7.300", "v26.7.28", "a.b.c"} {
++		_, err := ParseRealityClientVersion(bad)
++		assert.Error(t, err, bad)
++	}
++}
+diff --git a/component/tls/reality.go b/component/tls/reality.go
+index 14697a5..c177abf 100644
+--- a/component/tls/reality.go
++++ b/component/tls/reality.go
+@@ -13,7 +13,9 @@ import (
+ 	"crypto/x509"
+ 	"encoding/binary"
+ 	"errors"
++	"fmt"
+ 	"net"
++	"strconv"
+ 	"strings"
+ 	"time"
+ 
+@@ -33,6 +35,31 @@ type RealityConfig struct {
+ 	ShortID   [RealityMaxShortIDLen]byte
+ 
+ 	SupportX25519MLKEM768 bool
++	ClientVersion         [3]byte
++}
++
++// The version mihomo has always reported in the session ID.
++var defaultRealityClientVersion = [3]byte{1, 8, 2}
++
++// ParseRealityClientVersion reads X.Y.Z, each part 0-255; empty is mihomo's
++// own version.
++func ParseRealityClientVersion(version string) ([3]byte, error) {
++	if version == "" {
++		return defaultRealityClientVersion, nil
++	}
++	parts := strings.Split(version, ".")
++	if len(parts) != 3 {
++		return [3]byte{}, fmt.Errorf("invalid REALITY client version %q", version)
++	}
++	var parsed [3]byte
++	for i, part := range parts {
++		n, err := strconv.ParseUint(part, 10, 8)
++		if err != nil {
++			return [3]byte{}, fmt.Errorf("invalid REALITY client version %q", version)
++		}
++		parsed[i] = byte(n)
++	}
++	return parsed, nil
+ }
+ 
+ func GetRealityConn(ctx context.Context, conn net.Conn, fingerprint UClientHelloID, serverName string, realityConfig *RealityConfig) (net.Conn, error) {
+@@ -71,9 +98,11 @@ func GetRealityConn(ctx context.Context, conn net.Conn, fingerprint UClientHello
+ 		binary.BigEndian.PutUint64(hello.SessionId, uint64(ntp.Now().Unix()))
+ 
+ 		copy(hello.SessionId[8:], realityConfig.ShortID[:])
+-		hello.SessionId[0] = 1
+-		hello.SessionId[1] = 8
+-		hello.SessionId[2] = 2
++		version := realityConfig.ClientVersion
++		if version == ([3]byte{}) {
++			version = defaultRealityClientVersion
++		}
++		copy(hello.SessionId[:3], version[:])
+ 
+ 		//log.Debugln("REALITY hello.sessionId[:16]: %v", hello.SessionId[:16])
+ 
+diff --git a/listener/inbound/vless_test.go b/listener/inbound/vless_test.go
+index 80a7b46..1ee5ea1 100644
+--- a/listener/inbound/vless_test.go
++++ b/listener/inbound/vless_test.go
+@@ -389,6 +389,12 @@ func TestInboundVless_Reality(t *testing.T) {
+ 		outboundOptions.TLSFragment = &outbound.TLSFragmentOptions{Length: "20-40", Interval: "1"}
+ 		testInboundVless(t, inboundOptions, outboundOptions)
+ 	})
++	t.Run("client version of an Xray client", func(t *testing.T) {
++		outboundOptions := outboundOptions
++		outboundOptions.ClientFingerprint = "ios"
++		outboundOptions.RealityOpts.ClientVersion = "26.7.28"
++		testInboundVless(t, inboundOptions, outboundOptions)
++	})
+ 	t.Run("tls-fragment off", func(t *testing.T) {
+ 		disabled := false
+ 		outboundOptions := outboundOptions
+-- 
+2.55.0
+
