@@ -1,0 +1,1333 @@
+From 434e2c812da76466e80f6dcc139025c06eedf9ce Mon Sep 17 00:00:00 2001
+From: a1go3 <116062404+a1go3@users.noreply.github.com>
+Date: Fri, 27 Nov 2026 22:04:20 +0300
+Subject: [PATCH] feat(network): set ClientHello splitting and connection
+ pacing in the app
+
+Two connection settings reach the Core through its options: how a profile without its own tls-fragment sends the ClientHello (off, in one block or one record per packet), and the interval between new connections to one server. A delay test made while a server waits out a pause after failed connections now reads "Paused N s" instead of a failure.
+
+Changelog: Connection settings for TLS hello splitting and the interval between new connections; delay tests show a pause after failed connections
+---
+ arb/intl_en.arb                          |  9 +++++
+ arb/intl_es.arb                          |  8 ++++
+ arb/intl_fr.arb                          |  8 ++++
+ arb/intl_ja.arb                          |  8 ++++
+ arb/intl_ko.arb                          |  8 ++++
+ arb/intl_ru.arb                          |  8 ++++
+ arb/intl_zh.arb                          |  8 ++++
+ core/config.go                           |  5 +++
+ core/delay.go                            | 15 ++++++++
+ core/hub_test.go                         | 16 ++++++++
+ core/protocol.go                         |  4 ++
+ lib/common/app_localizations.dart        |  1 +
+ lib/common/constant.dart                 |  8 ++++
+ lib/enum/enum.dart                       |  4 ++
+ lib/l10n/l10n.dart                       | 48 ++++++++++++++++++++++++
+ lib/l10n/l10n_en.dart                    | 28 ++++++++++++++
+ lib/l10n/l10n_es.dart                    | 28 ++++++++++++++
+ lib/l10n/l10n_fr.dart                    | 28 ++++++++++++++
+ lib/l10n/l10n_ja.dart                    | 26 +++++++++++++
+ lib/l10n/l10n_ko.dart                    | 26 +++++++++++++
+ lib/l10n/l10n_ru.dart                    | 28 ++++++++++++++
+ lib/l10n/l10n_zh.dart                    | 26 +++++++++++++
+ lib/models/config.dart                   |  2 +
+ lib/models/core.dart                     |  6 +++
+ lib/models/generated/config.freezed.dart | 42 ++++++++++++---------
+ lib/models/generated/config.g.dart       | 14 +++++++
+ lib/models/generated/core.freezed.dart   | 46 +++++++++++++----------
+ lib/models/generated/core.g.dart         | 17 +++++++++
+ lib/providers/generated/action.g.dart    |  4 +-
+ lib/providers/generated/state.g.dart     |  2 +-
+ lib/providers/state/system.dart          | 11 +++++-
+ lib/views/config/general.dart            | 45 ++++++++++++++++++++++
+ test/common/app_localizations_test.dart  |  7 ++++
+ test/models/config_test.dart             |  2 +
+ test/models/core_test.dart               |  2 +
+ test/views/general_config_test.dart      | 23 ++++++++++++
+ 36 files changed, 529 insertions(+), 42 deletions(-)
+
+diff --git a/arb/intl_en.arb b/arb/intl_en.arb
+index 8bfb8132..eff92b0c 100644
+--- a/arb/intl_en.arb
++++ b/arb/intl_en.arb
+@@ -791,6 +791,15 @@
+   "timeout": "Timeout",
+   "delayFailed": "Failed",
+   "helloStalled": "No reply",
++  "tlsFragmentMode": "TLS hello splitting",
++  "tlsFragmentModeDesc": "Splits the TLS ClientHello so provider filters do not recognise it",
++  "tlsFragmentOff": "Off",
++  "tlsFragmentBlock": "In one block",
++  "tlsFragmentPackets": "Separate packets",
++  "newConnectionInterval": "New connection interval",
++  "newConnectionIntervalDesc": "Gap between new connections to one server",
++  "delayPaused": "Paused {seconds}s",
++  "@delayPaused": {"placeholders": {"seconds": {"type": "int"}}},
+   "invalidSubRule": "{subRule} is an invalid SUB_RULE",
+   "invalidPolicy": "{target} is an invalid policy",
+   "invalidProxyProvider": "{providerName} is an invalid proxy provider",
+diff --git a/arb/intl_es.arb b/arb/intl_es.arb
+index 2ae91649..2b5002e1 100644
+--- a/arb/intl_es.arb
++++ b/arb/intl_es.arb
+@@ -717,6 +717,14 @@
+   "timeout": "Tiempo agotado",
+   "delayFailed": "Fallido",
+   "helloStalled": "Sin respuesta",
++  "tlsFragmentMode": "Fragmentación del hello TLS",
++  "tlsFragmentModeDesc": "Divide el ClientHello TLS para que los filtros del proveedor no lo reconozcan",
++  "tlsFragmentOff": "Desactivada",
++  "tlsFragmentBlock": "En un bloque",
++  "tlsFragmentPackets": "Paquetes separados",
++  "newConnectionInterval": "Intervalo entre conexiones nuevas",
++  "newConnectionIntervalDesc": "Separación entre conexiones nuevas al mismo servidor",
++  "delayPaused": "Pausa {seconds} s",
+   "invalidSubRule": "{subRule} no es una SUB_RULE válida",
+   "invalidPolicy": "{target} no es una política válida",
+   "invalidProxyProvider": "{providerName} no es un proveedor de proxies válido",
+diff --git a/arb/intl_fr.arb b/arb/intl_fr.arb
+index bfdc1700..1156a3a2 100644
+--- a/arb/intl_fr.arb
++++ b/arb/intl_fr.arb
+@@ -717,6 +717,14 @@
+   "timeout": "Expiré",
+   "delayFailed": "Échec",
+   "helloStalled": "Pas de réponse",
++  "tlsFragmentMode": "Fragmentation du hello TLS",
++  "tlsFragmentModeDesc": "Découpe le ClientHello TLS pour que les filtres du fournisseur ne le reconnaissent pas",
++  "tlsFragmentOff": "Désactivée",
++  "tlsFragmentBlock": "En un seul bloc",
++  "tlsFragmentPackets": "Paquets séparés",
++  "newConnectionInterval": "Intervalle entre nouvelles connexions",
++  "newConnectionIntervalDesc": "Écart entre deux nouvelles connexions vers un même serveur",
++  "delayPaused": "Pause {seconds} s",
+   "invalidSubRule": "{subRule} n’est pas un SUB_RULE valide",
+   "invalidPolicy": "{target} n’est pas une stratégie valide",
+   "invalidProxyProvider": "{providerName} n’est pas un fournisseur de proxys valide",
+diff --git a/arb/intl_ja.arb b/arb/intl_ja.arb
+index 98fe2649..18306a09 100644
+--- a/arb/intl_ja.arb
++++ b/arb/intl_ja.arb
+@@ -717,6 +717,14 @@
+   "timeout": "タイムアウト",
+   "delayFailed": "失敗",
+   "helloStalled": "応答なし",
++  "tlsFragmentMode": "TLS ハロー分割",
++  "tlsFragmentModeDesc": "TLS ClientHello を分割し、プロバイダーのフィルターに識別させません",
++  "tlsFragmentOff": "オフ",
++  "tlsFragmentBlock": "一括送信",
++  "tlsFragmentPackets": "個別パケット",
++  "newConnectionInterval": "新規接続の間隔",
++  "newConnectionIntervalDesc": "同じサーバーへの新規接続の間隔",
++  "delayPaused": "一時停止 {seconds} 秒",
+   "invalidSubRule": "{subRule} は無効な SUB_RULE です",
+   "invalidPolicy": "{target} は無効なポリシーです",
+   "invalidProxyProvider": "{providerName} は無効なプロキシプロバイダーです",
+diff --git a/arb/intl_ko.arb b/arb/intl_ko.arb
+index 0cb8922f..7551a4b6 100644
+--- a/arb/intl_ko.arb
++++ b/arb/intl_ko.arb
+@@ -717,6 +717,14 @@
+   "timeout": "시간 초과",
+   "delayFailed": "실패",
+   "helloStalled": "응답 없음",
++  "tlsFragmentMode": "TLS 헬로 분할",
++  "tlsFragmentModeDesc": "TLS ClientHello를 나눠 통신사 필터가 알아보지 못하게 합니다",
++  "tlsFragmentOff": "끄기",
++  "tlsFragmentBlock": "한 번에",
++  "tlsFragmentPackets": "개별 패킷",
++  "newConnectionInterval": "새 연결 간격",
++  "newConnectionIntervalDesc": "같은 서버로 여는 새 연결 사이의 간격",
++  "delayPaused": "일시 중지 {seconds}초",
+   "invalidSubRule": "올바르지 않은 SUB_RULE: {subRule}",
+   "invalidPolicy": "올바르지 않은 정책: {target}",
+   "invalidProxyProvider": "올바르지 않은 프록시 공급자: {providerName}",
+diff --git a/arb/intl_ru.arb b/arb/intl_ru.arb
+index 1f356063..cf396491 100644
+--- a/arb/intl_ru.arb
++++ b/arb/intl_ru.arb
+@@ -717,6 +717,14 @@
+   "timeout": "Тайм-аут",
+   "delayFailed": "Сбой",
+   "helloStalled": "Нет ответа",
++  "tlsFragmentMode": "Нарезка приветствия TLS",
++  "tlsFragmentModeDesc": "Разбивает приветствие TLS на части, чтобы фильтры провайдера его не узнавали",
++  "tlsFragmentOff": "Выключена",
++  "tlsFragmentBlock": "Одним блоком",
++  "tlsFragmentPackets": "Отдельными пакетами",
++  "newConnectionInterval": "Интервал между новыми соединениями",
++  "newConnectionIntervalDesc": "Пауза между новыми соединениями с одним сервером",
++  "delayPaused": "Пауза {seconds} с",
+   "invalidSubRule": "{subRule} — недопустимый SUB_RULE",
+   "invalidPolicy": "{target} — недопустимая политика",
+   "invalidProxyProvider": "{providerName} — недопустимый провайдер прокси",
+diff --git a/arb/intl_zh.arb b/arb/intl_zh.arb
+index 01e19e39..24eae3d2 100644
+--- a/arb/intl_zh.arb
++++ b/arb/intl_zh.arb
+@@ -717,6 +717,14 @@
+   "timeout": "超时",
+   "delayFailed": "失败",
+   "helloStalled": "无响应",
++  "tlsFragmentMode": "TLS 握手分片",
++  "tlsFragmentModeDesc": "拆分 TLS ClientHello，使运营商过滤器无法识别",
++  "tlsFragmentOff": "关闭",
++  "tlsFragmentBlock": "单次发送",
++  "tlsFragmentPackets": "分包发送",
++  "newConnectionInterval": "新连接间隔",
++  "newConnectionIntervalDesc": "同一服务器的新连接之间的间隔",
++  "delayPaused": "暂停 {seconds} 秒",
+   "invalidSubRule": "{subRule} 是一个无效的SUB_RULE",
+   "invalidPolicy": "{target} 是一个无效的策略",
+   "invalidProxyProvider": "{providerName} 是一个无效的代理集",
+diff --git a/core/config.go b/core/config.go
+index bfd201ff..a347af30 100644
+--- a/core/config.go
++++ b/core/config.go
+@@ -7,6 +7,7 @@ import (
+ 	"runtime"
+ 	"strings"
+ 	"sync"
++	"time"
+ 
+ 	"github.com/metacubex/mihomo/adapter"
+ 	"github.com/metacubex/mihomo/adapter/inbound"
+@@ -14,7 +15,9 @@ import (
+ 	"github.com/metacubex/mihomo/component/age"
+ 	"github.com/metacubex/mihomo/component/auth"
+ 	"github.com/metacubex/mihomo/component/dialer"
++	"github.com/metacubex/mihomo/component/dialguard"
+ 	"github.com/metacubex/mihomo/component/resolver"
++	tlsC "github.com/metacubex/mihomo/component/tls"
+ 	"github.com/metacubex/mihomo/config"
+ 	"github.com/metacubex/mihomo/constant"
+ 	"github.com/metacubex/mihomo/hub"
+@@ -250,6 +253,8 @@ func applyOptions(options CoreOptions) {
+ 	setTestURL(options.TestURL)
+ 	provider.SetDefaultTestTimeout(timeoutFromMillis(options.DelayTestTimeout, 0))
+ 	skipCertVerify.Store(options.SkipCertVerify)
++	tlsC.SetDefaultFragmentMode(options.TLSFragmentMode)
++	dialguard.SetMinInterval(time.Duration(options.NewConnectionInterval) * time.Millisecond)
+ }
+ 
+ func patchTun(target *LC.Tun, params *tunSchema) {
+diff --git a/core/delay.go b/core/delay.go
+index 965a5d2a..3b769e4b 100644
+--- a/core/delay.go
++++ b/core/delay.go
+@@ -3,6 +3,7 @@ package core
+ import (
+ 	"context"
+ 	"errors"
++	"math"
+ 	"slices"
+ 	"sync/atomic"
+ 	"time"
+@@ -45,6 +46,9 @@ const (
+ 	delayTimedOut     int32 = -1
+ 	delayFailed       int32 = -2
+ 	delayHelloStalled int32 = -3
++	// A test made during a pause after failed connections answers this minus
++	// the seconds left, so the app shows the pause instead of a failure.
++	delayPausedBase int32 = -1000
+ )
+ 
+ func delayValue(delay uint16, timedOut bool) int32 {
+@@ -106,6 +110,9 @@ func handleTestDelay(params *TestDelayParams) *Delay {
+ 	if isHelloStall(err) {
+ 		result.Value = delayHelloStalled
+ 	}
++	if remaining, ok := pauseRemaining(err); ok {
++		result.Value = delayPausedBase - int32(math.Ceil(remaining.Seconds()))
++	}
+ 	return result
+ }
+ 
+@@ -138,3 +145,11 @@ func isHelloStall(err error) bool {
+ 	var stall interface{ HandshakeStalled() bool }
+ 	return errors.As(err, &stall) && stall.HandshakeStalled()
+ }
++
++func pauseRemaining(err error) (time.Duration, bool) {
++	var pause interface{ PauseRemaining() time.Duration }
++	if !errors.As(err, &pause) {
++		return 0, false
++	}
++	return pause.PauseRemaining(), true
++}
+diff --git a/core/hub_test.go b/core/hub_test.go
+index 039eb4fc..cd6c4372 100644
+--- a/core/hub_test.go
++++ b/core/hub_test.go
+@@ -260,6 +260,22 @@ func TestIsHelloStall(t *testing.T) {
+ 	}
+ }
+ 
++type pauseError struct{}
++
++func (pauseError) Error() string { return "paused" }
++
++func (pauseError) PauseRemaining() time.Duration { return 1500 * time.Millisecond }
++
++func TestPauseRemaining(t *testing.T) {
++	remaining, ok := pauseRemaining(fmt.Errorf("connect error: %w", pauseError{}))
++	if !ok || remaining != 1500*time.Millisecond {
++		t.Errorf("pauseRemaining = %v, %v", remaining, ok)
++	}
++	if _, ok := pauseRemaining(errors.New("refused")); ok {
++		t.Error("an error without a pause reads as one")
++	}
++}
++
+ func TestDelayValue(t *testing.T) {
+ 	tests := []struct {
+ 		delay    uint16
+diff --git a/core/protocol.go b/core/protocol.go
+index 7536c8ce..e09a685a 100644
+--- a/core/protocol.go
++++ b/core/protocol.go
+@@ -131,6 +131,10 @@ type CoreOptions struct {
+ 	// keeps the timeout in force.
+ 	DelayTestTimeout int64 `json:"delay-test-timeout"`
+ 	MITMCapture      bool  `json:"mitm-capture"`
++	// off, block or packets, for profiles without their own tls-fragment.
++	TLSFragmentMode string `json:"tls-fragment-mode"`
++	// In milliseconds between two new connections to one server address and port.
++	NewConnectionInterval int64 `json:"new-connection-interval"`
+ }
+ 
+ type SetupBase struct {
+diff --git a/lib/common/app_localizations.dart b/lib/common/app_localizations.dart
+index 46066cfc..91086448 100644
+--- a/lib/common/app_localizations.dart
++++ b/lib/common/app_localizations.dart
+@@ -176,6 +176,7 @@ String delayFailureText(int delay, AppLocalizations appLocalizations) {
+   return switch (delay) {
+     delayTimedOutValue => appLocalizations.timeout,
+     delayHelloStalledValue => appLocalizations.helloStalled,
++    <= delayPausedBase => appLocalizations.delayPaused(delayPausedBase - delay),
+     _ => appLocalizations.delayFailed,
+   };
+ }
+diff --git a/lib/common/constant.dart b/lib/common/constant.dart
+index c9453ab5..6d8e2e9b 100644
+--- a/lib/common/constant.dart
++++ b/lib/common/constant.dart
+@@ -66,6 +66,14 @@ const delayTestGuardDuration = Duration(seconds: 30);
+ const delayTimedOutValue = -1;
+ const delayHelloStalledValue = -3;
+ 
++/// The Core answers a test made while the server waits out a pause after
++/// failed connections as this value minus the seconds left.
++const delayPausedBase = -1000;
++
++const newConnectionIntervalOptions = [0, 100, 300, 500, 1000];
++
++const defaultNewConnectionInterval = 300;
++
+ const probeTimeoutDuration = Duration(seconds: 10);
+ 
+ /// The window a checked move opens, whose later moves are checked together
+diff --git a/lib/enum/enum.dart b/lib/enum/enum.dart
+index 17d87f3e..5b8beb0d 100644
+--- a/lib/enum/enum.dart
++++ b/lib/enum/enum.dart
+@@ -213,6 +213,10 @@ enum CoreEventType {
+ 
+ enum FindProcessMode { always, strict }
+ 
++/// How a profile without its own tls-fragment sends the ClientHello: whole,
++/// split into TLS records written in one block, or one record per packet.
++enum TlsFragmentMode { off, block, packets }
++
+ enum InterfaceNameMode { clear, follow, custom }
+ 
+ enum RestoreOption { all, onlyProfiles }
+diff --git a/lib/l10n/l10n.dart b/lib/l10n/l10n.dart
+index 68bfede4..8749a065 100644
+--- a/lib/l10n/l10n.dart
++++ b/lib/l10n/l10n.dart
+@@ -4416,6 +4416,54 @@ abstract class AppLocalizations {
+   /// **'No reply'**
+   String get helloStalled;
+ 
++  /// No description provided for @tlsFragmentMode.
++  ///
++  /// In en, this message translates to:
++  /// **'TLS hello splitting'**
++  String get tlsFragmentMode;
++
++  /// No description provided for @tlsFragmentModeDesc.
++  ///
++  /// In en, this message translates to:
++  /// **'Splits the TLS ClientHello so provider filters do not recognise it'**
++  String get tlsFragmentModeDesc;
++
++  /// No description provided for @tlsFragmentOff.
++  ///
++  /// In en, this message translates to:
++  /// **'Off'**
++  String get tlsFragmentOff;
++
++  /// No description provided for @tlsFragmentBlock.
++  ///
++  /// In en, this message translates to:
++  /// **'In one block'**
++  String get tlsFragmentBlock;
++
++  /// No description provided for @tlsFragmentPackets.
++  ///
++  /// In en, this message translates to:
++  /// **'Separate packets'**
++  String get tlsFragmentPackets;
++
++  /// No description provided for @newConnectionInterval.
++  ///
++  /// In en, this message translates to:
++  /// **'New connection interval'**
++  String get newConnectionInterval;
++
++  /// No description provided for @newConnectionIntervalDesc.
++  ///
++  /// In en, this message translates to:
++  /// **'Gap between new connections to one server'**
++  String get newConnectionIntervalDesc;
++
++  /// No description provided for @delayPaused.
++  ///
++  /// In en, this message translates to:
++  /// **'Paused {seconds}s'**
++  String delayPaused(int seconds);
++
+   /// No description provided for @invalidSubRule.
+   ///
+   /// In en, this message translates to:
+diff --git a/lib/l10n/l10n_en.dart b/lib/l10n/l10n_en.dart
+index 78ad9059..469592b3 100644
+--- a/lib/l10n/l10n_en.dart
++++ b/lib/l10n/l10n_en.dart
+@@ -2395,6 +2395,34 @@ class AppLocalizationsEn extends AppLocalizations {
+   @override
+   String get helloStalled => 'No reply';
+ 
++  @override
++  String get tlsFragmentMode => 'TLS hello splitting';
++
++  @override
++  String get tlsFragmentModeDesc =>
++      'Splits the TLS ClientHello so provider filters do not recognise it';
++
++  @override
++  String get tlsFragmentOff => 'Off';
++
++  @override
++  String get tlsFragmentBlock => 'In one block';
++
++  @override
++  String get tlsFragmentPackets => 'Separate packets';
++
++  @override
++  String get newConnectionInterval => 'New connection interval';
++
++  @override
++  String get newConnectionIntervalDesc =>
++      'Gap between new connections to one server';
++
++  @override
++  String delayPaused(int seconds) {
++    return 'Paused ${seconds}s';
++  }
++
+   @override
+   String invalidSubRule(Object subRule) {
+     return '$subRule is an invalid SUB_RULE';
+diff --git a/lib/l10n/l10n_es.dart b/lib/l10n/l10n_es.dart
+index ff1d3669..d4be9a5f 100644
+--- a/lib/l10n/l10n_es.dart
++++ b/lib/l10n/l10n_es.dart
+@@ -2429,6 +2429,34 @@ class AppLocalizationsEs extends AppLocalizations {
+   @override
+   String get helloStalled => 'Sin respuesta';
+ 
++  @override
++  String get tlsFragmentMode => 'Fragmentación del hello TLS';
++
++  @override
++  String get tlsFragmentModeDesc =>
++      'Divide el ClientHello TLS para que los filtros del proveedor no lo reconozcan';
++
++  @override
++  String get tlsFragmentOff => 'Desactivada';
++
++  @override
++  String get tlsFragmentBlock => 'En un bloque';
++
++  @override
++  String get tlsFragmentPackets => 'Paquetes separados';
++
++  @override
++  String get newConnectionInterval => 'Intervalo entre conexiones nuevas';
++
++  @override
++  String get newConnectionIntervalDesc =>
++      'Separación entre conexiones nuevas al mismo servidor';
++
++  @override
++  String delayPaused(int seconds) {
++    return 'Pausa $seconds s';
++  }
++
+   @override
+   String invalidSubRule(Object subRule) {
+     return '$subRule no es una SUB_RULE válida';
+diff --git a/lib/l10n/l10n_fr.dart b/lib/l10n/l10n_fr.dart
+index fb05ae7b..ef4bb3d7 100644
+--- a/lib/l10n/l10n_fr.dart
++++ b/lib/l10n/l10n_fr.dart
+@@ -2427,6 +2427,34 @@ class AppLocalizationsFr extends AppLocalizations {
+   @override
+   String get helloStalled => 'Pas de réponse';
+ 
++  @override
++  String get tlsFragmentMode => 'Fragmentation du hello TLS';
++
++  @override
++  String get tlsFragmentModeDesc =>
++      'Découpe le ClientHello TLS pour que les filtres du fournisseur ne le reconnaissent pas';
++
++  @override
++  String get tlsFragmentOff => 'Désactivée';
++
++  @override
++  String get tlsFragmentBlock => 'En un seul bloc';
++
++  @override
++  String get tlsFragmentPackets => 'Paquets séparés';
++
++  @override
++  String get newConnectionInterval => 'Intervalle entre nouvelles connexions';
++
++  @override
++  String get newConnectionIntervalDesc =>
++      'Écart entre deux nouvelles connexions vers un même serveur';
++
++  @override
++  String delayPaused(int seconds) {
++    return 'Pause $seconds s';
++  }
++
+   @override
+   String invalidSubRule(Object subRule) {
+     return '$subRule n’est pas un SUB_RULE valide';
+diff --git a/lib/l10n/l10n_ja.dart b/lib/l10n/l10n_ja.dart
+index 320f6d81..603d6988 100644
+--- a/lib/l10n/l10n_ja.dart
++++ b/lib/l10n/l10n_ja.dart
+@@ -2285,6 +2285,32 @@ class AppLocalizationsJa extends AppLocalizations {
+   @override
+   String get helloStalled => '応答なし';
+ 
++  @override
++  String get tlsFragmentMode => 'TLS ハロー分割';
++
++  @override
++  String get tlsFragmentModeDesc => 'TLS ClientHello を分割し、プロバイダーのフィルターに識別させません';
++
++  @override
++  String get tlsFragmentOff => 'オフ';
++
++  @override
++  String get tlsFragmentBlock => '一括送信';
++
++  @override
++  String get tlsFragmentPackets => '個別パケット';
++
++  @override
++  String get newConnectionInterval => '新規接続の間隔';
++
++  @override
++  String get newConnectionIntervalDesc => '同じサーバーへの新規接続の間隔';
++
++  @override
++  String delayPaused(int seconds) {
++    return '一時停止 $seconds 秒';
++  }
++
+   @override
+   String invalidSubRule(Object subRule) {
+     return '$subRule は無効な SUB_RULE です';
+diff --git a/lib/l10n/l10n_ko.dart b/lib/l10n/l10n_ko.dart
+index 42ea9b2f..62fd4a4d 100644
+--- a/lib/l10n/l10n_ko.dart
++++ b/lib/l10n/l10n_ko.dart
+@@ -2332,6 +2332,32 @@ class AppLocalizationsKo extends AppLocalizations {
+   @override
+   String get helloStalled => '응답 없음';
+ 
++  @override
++  String get tlsFragmentMode => 'TLS 헬로 분할';
++
++  @override
++  String get tlsFragmentModeDesc => 'TLS ClientHello를 나눠 통신사 필터가 알아보지 못하게 합니다';
++
++  @override
++  String get tlsFragmentOff => '끄기';
++
++  @override
++  String get tlsFragmentBlock => '한 번에';
++
++  @override
++  String get tlsFragmentPackets => '개별 패킷';
++
++  @override
++  String get newConnectionInterval => '새 연결 간격';
++
++  @override
++  String get newConnectionIntervalDesc => '같은 서버로 여는 새 연결 사이의 간격';
++
++  @override
++  String delayPaused(int seconds) {
++    return '일시 중지 $seconds초';
++  }
++
+   @override
+   String invalidSubRule(Object subRule) {
+     return '올바르지 않은 SUB_RULE: $subRule';
+diff --git a/lib/l10n/l10n_ru.dart b/lib/l10n/l10n_ru.dart
+index 1faa1c59..b8d63ad3 100644
+--- a/lib/l10n/l10n_ru.dart
++++ b/lib/l10n/l10n_ru.dart
+@@ -2401,6 +2401,34 @@ class AppLocalizationsRu extends AppLocalizations {
+   @override
+   String get helloStalled => 'Нет ответа';
+ 
++  @override
++  String get tlsFragmentMode => 'Нарезка приветствия TLS';
++
++  @override
++  String get tlsFragmentModeDesc =>
++      'Разбивает приветствие TLS на части, чтобы фильтры провайдера его не узнавали';
++
++  @override
++  String get tlsFragmentOff => 'Выключена';
++
++  @override
++  String get tlsFragmentBlock => 'Одним блоком';
++
++  @override
++  String get tlsFragmentPackets => 'Отдельными пакетами';
++
++  @override
++  String get newConnectionInterval => 'Интервал между новыми соединениями';
++
++  @override
++  String get newConnectionIntervalDesc =>
++      'Пауза между новыми соединениями с одним сервером';
++
++  @override
++  String delayPaused(int seconds) {
++    return 'Пауза $seconds с';
++  }
++
+   @override
+   String invalidSubRule(Object subRule) {
+     return '$subRule — недопустимый SUB_RULE';
+diff --git a/lib/l10n/l10n_zh.dart b/lib/l10n/l10n_zh.dart
+index 964a5303..1116edd2 100644
+--- a/lib/l10n/l10n_zh.dart
++++ b/lib/l10n/l10n_zh.dart
+@@ -2267,6 +2267,32 @@ class AppLocalizationsZh extends AppLocalizations {
+   @override
+   String get helloStalled => '无响应';
+ 
++  @override
++  String get tlsFragmentMode => 'TLS 握手分片';
++
++  @override
++  String get tlsFragmentModeDesc => '拆分 TLS ClientHello，使运营商过滤器无法识别';
++
++  @override
++  String get tlsFragmentOff => '关闭';
++
++  @override
++  String get tlsFragmentBlock => '单次发送';
++
++  @override
++  String get tlsFragmentPackets => '分包发送';
++
++  @override
++  String get newConnectionInterval => '新连接间隔';
++
++  @override
++  String get newConnectionIntervalDesc => '同一服务器的新连接之间的间隔';
++
++  @override
++  String delayPaused(int seconds) {
++    return '暂停 $seconds 秒';
++  }
++
+   @override
+   String invalidSubRule(Object subRule) {
+     return '$subRule 是一个无效的SUB_RULE';
+diff --git a/lib/models/config.dart b/lib/models/config.dart
+index fce91573..43803f59 100644
+--- a/lib/models/config.dart
++++ b/lib/models/config.dart
+@@ -276,6 +276,8 @@ abstract class AppSettingProps with _$AppSettingProps {
+     @Default(false) bool openLogs,
+     @Default(true) bool closeConnections,
+     @Default(defaultDelayTestTimeout) int delayTestTimeout,
++    @Default(TlsFragmentMode.off) TlsFragmentMode tlsFragmentMode,
++    @Default(defaultNewConnectionInterval) int newConnectionInterval,
+     @Default(TabAnimation.fade)
+     @JsonKey(readValue: _readTabAnimation)
+     TabAnimation tabAnimation,
+diff --git a/lib/models/core.dart b/lib/models/core.dart
+index 8f6bafc3..7980c7df 100644
+--- a/lib/models/core.dart
++++ b/lib/models/core.dart
+@@ -27,6 +27,12 @@ abstract class CoreOptions with _$CoreOptions {
+     @JsonKey(name: 'delay-test-timeout')
+     int delayTestTimeout,
+     @Default(false) @JsonKey(name: 'mitm-capture') bool mitmCapture,
++    @Default(TlsFragmentMode.off)
++    @JsonKey(name: 'tls-fragment-mode')
++    TlsFragmentMode tlsFragmentMode,
++    @Default(defaultNewConnectionInterval)
++    @JsonKey(name: 'new-connection-interval')
++    int newConnectionInterval,
+   }) = _CoreOptions;
+ 
+   factory CoreOptions.fromJson(Map<String, Object?> json) =>
+diff --git a/lib/models/generated/config.freezed.dart b/lib/models/generated/config.freezed.dart
+index dbd20add..2fbac79a 100644
+--- a/lib/models/generated/config.freezed.dart
++++ b/lib/models/generated/config.freezed.dart
+@@ -289,7 +289,7 @@ as String,
+ /// @nodoc
+ mixin _$AppSettingProps {
+ 
+- String? get locale;@JsonKey(fromJson: dashboardWidgetsFromJson) List<DashboardWidget> get dashboardWidgets; bool get onlyStatisticsProxy; bool get showNotificationStopAction; bool get autoLaunch; bool get silentLaunch; bool get autoRun; bool get openLogs; bool get closeConnections; int get delayTestTimeout;@JsonKey(readValue: _readTabAnimation) TabAnimation get tabAnimation; bool get floatingNavigationBar; bool get autoCheckUpdate; UpdateChannel get updateChannel;@JsonKey(readValue: _readSidebarExpanded) bool get sidebarExpanded; int get acceptedDisclaimerVersion; bool get minimizeOnExit; bool get hidden; bool get developerMode; RestoreStrategy get restoreStrategy; bool get showTrayTitle; bool get monochromeTrayIcon; bool get checkCertificate;@JsonKey(readValue: _readUserAgents) List<String> get userAgents; List<Filter> get filters; bool get hideIp; bool get editorLineWrap; EditorFontSize get editorFontSize; List<String> get serviceOrder; List<String> get disabledServices; Map<String, Map<String, double>> get tableColumnWidths;
++ String? get locale;@JsonKey(fromJson: dashboardWidgetsFromJson) List<DashboardWidget> get dashboardWidgets; bool get onlyStatisticsProxy; bool get showNotificationStopAction; bool get autoLaunch; bool get silentLaunch; bool get autoRun; bool get openLogs; bool get closeConnections; int get delayTestTimeout; TlsFragmentMode get tlsFragmentMode; int get newConnectionInterval;@JsonKey(readValue: _readTabAnimation) TabAnimation get tabAnimation; bool get floatingNavigationBar; bool get autoCheckUpdate; UpdateChannel get updateChannel;@JsonKey(readValue: _readSidebarExpanded) bool get sidebarExpanded; int get acceptedDisclaimerVersion; bool get minimizeOnExit; bool get hidden; bool get developerMode; RestoreStrategy get restoreStrategy; bool get showTrayTitle; bool get monochromeTrayIcon; bool get checkCertificate;@JsonKey(readValue: _readUserAgents) List<String> get userAgents; List<Filter> get filters; bool get hideIp; bool get editorLineWrap; EditorFontSize get editorFontSize; List<String> get serviceOrder; List<String> get disabledServices; Map<String, Map<String, double>> get tableColumnWidths;
+ /// Create a copy of AppSettingProps
+ /// with the given fields replaced by the non-null parameter values.
+ @JsonKey(includeFromJson: false, includeToJson: false)
+@@ -303,20 +303,20 @@ $AppSettingPropsCopyWith<AppSettingProps> get copyWith => _$AppSettingPropsCopyW
+ @override
+ bool operator ==(Object other) {
+   final _this = this as AppSettingProps;
+-  return identical(this, other) || (other.runtimeType == runtimeType&&other is AppSettingProps&&(identical(other.locale, _this.locale) || other.locale == _this.locale)&&const DeepCollectionEquality().equals(other.dashboardWidgets, _this.dashboardWidgets)&&(identical(other.onlyStatisticsProxy, _this.onlyStatisticsProxy) || other.onlyStatisticsProxy == _this.onlyStatisticsProxy)&&(identical(other.showNotificationStopAction, _this.showNotificationStopAction) || other.showNotificationStopAction == _this.showNotificationStopAction)&&(identical(other.autoLaunch, _this.autoLaunch) || other.autoLaunch == _this.autoLaunch)&&(identical(other.silentLaunch, _this.silentLaunch) || other.silentLaunch == _this.silentLaunch)&&(identical(other.autoRun, _this.autoRun) || other.autoRun == _this.autoRun)&&(identical(other.openLogs, _this.openLogs) || other.openLogs == _this.openLogs)&&(identical(other.closeConnections, _this.closeConnections) || other.closeConnections == _this.closeConnections)&&(identical(other.delayTestTimeout, _this.delayTestTimeout) || other.delayTestTimeout == _this.delayTestTimeout)&&(identical(other.tabAnimation, _this.tabAnimation) || other.tabAnimation == _this.tabAnimation)&&(identical(other.floatingNavigationBar, _this.floatingNavigationBar) || other.floatingNavigationBar == _this.floatingNavigationBar)&&(identical(other.autoCheckUpdate, _this.autoCheckUpdate) || other.autoCheckUpdate == _this.autoCheckUpdate)&&(identical(other.updateChannel, _this.updateChannel) || other.updateChannel == _this.updateChannel)&&(identical(other.sidebarExpanded, _this.sidebarExpanded) || other.sidebarExpanded == _this.sidebarExpanded)&&(identical(other.acceptedDisclaimerVersion, _this.acceptedDisclaimerVersion) || other.acceptedDisclaimerVersion == _this.acceptedDisclaimerVersion)&&(identical(other.minimizeOnExit, _this.minimizeOnExit) || other.minimizeOnExit == _this.minimizeOnExit)&&(identical(other.hidden, _this.hidden) || other.hidden == _this.hidden)&&(identical(other.developerMode, _this.developerMode) || other.developerMode == _this.developerMode)&&(identical(other.restoreStrategy, _this.restoreStrategy) || other.restoreStrategy == _this.restoreStrategy)&&(identical(other.showTrayTitle, _this.showTrayTitle) || other.showTrayTitle == _this.showTrayTitle)&&(identical(other.monochromeTrayIcon, _this.monochromeTrayIcon) || other.monochromeTrayIcon == _this.monochromeTrayIcon)&&(identical(other.checkCertificate, _this.checkCertificate) || other.checkCertificate == _this.checkCertificate)&&const DeepCollectionEquality().equals(other.userAgents, _this.userAgents)&&const DeepCollectionEquality().equals(other.filters, _this.filters)&&(identical(other.hideIp, _this.hideIp) || other.hideIp == _this.hideIp)&&(identical(other.editorLineWrap, _this.editorLineWrap) || other.editorLineWrap == _this.editorLineWrap)&&(identical(other.editorFontSize, _this.editorFontSize) || other.editorFontSize == _this.editorFontSize)&&const DeepCollectionEquality().equals(other.serviceOrder, _this.serviceOrder)&&const DeepCollectionEquality().equals(other.disabledServices, _this.disabledServices)&&const DeepCollectionEquality().equals(other.tableColumnWidths, _this.tableColumnWidths));
++  return identical(this, other) || (other.runtimeType == runtimeType&&other is AppSettingProps&&(identical(other.locale, _this.locale) || other.locale == _this.locale)&&const DeepCollectionEquality().equals(other.dashboardWidgets, _this.dashboardWidgets)&&(identical(other.onlyStatisticsProxy, _this.onlyStatisticsProxy) || other.onlyStatisticsProxy == _this.onlyStatisticsProxy)&&(identical(other.showNotificationStopAction, _this.showNotificationStopAction) || other.showNotificationStopAction == _this.showNotificationStopAction)&&(identical(other.autoLaunch, _this.autoLaunch) || other.autoLaunch == _this.autoLaunch)&&(identical(other.silentLaunch, _this.silentLaunch) || other.silentLaunch == _this.silentLaunch)&&(identical(other.autoRun, _this.autoRun) || other.autoRun == _this.autoRun)&&(identical(other.openLogs, _this.openLogs) || other.openLogs == _this.openLogs)&&(identical(other.closeConnections, _this.closeConnections) || other.closeConnections == _this.closeConnections)&&(identical(other.delayTestTimeout, _this.delayTestTimeout) || other.delayTestTimeout == _this.delayTestTimeout)&&(identical(other.tlsFragmentMode, _this.tlsFragmentMode) || other.tlsFragmentMode == _this.tlsFragmentMode)&&(identical(other.newConnectionInterval, _this.newConnectionInterval) || other.newConnectionInterval == _this.newConnectionInterval)&&(identical(other.tabAnimation, _this.tabAnimation) || other.tabAnimation == _this.tabAnimation)&&(identical(other.floatingNavigationBar, _this.floatingNavigationBar) || other.floatingNavigationBar == _this.floatingNavigationBar)&&(identical(other.autoCheckUpdate, _this.autoCheckUpdate) || other.autoCheckUpdate == _this.autoCheckUpdate)&&(identical(other.updateChannel, _this.updateChannel) || other.updateChannel == _this.updateChannel)&&(identical(other.sidebarExpanded, _this.sidebarExpanded) || other.sidebarExpanded == _this.sidebarExpanded)&&(identical(other.acceptedDisclaimerVersion, _this.acceptedDisclaimerVersion) || other.acceptedDisclaimerVersion == _this.acceptedDisclaimerVersion)&&(identical(other.minimizeOnExit, _this.minimizeOnExit) || other.minimizeOnExit == _this.minimizeOnExit)&&(identical(other.hidden, _this.hidden) || other.hidden == _this.hidden)&&(identical(other.developerMode, _this.developerMode) || other.developerMode == _this.developerMode)&&(identical(other.restoreStrategy, _this.restoreStrategy) || other.restoreStrategy == _this.restoreStrategy)&&(identical(other.showTrayTitle, _this.showTrayTitle) || other.showTrayTitle == _this.showTrayTitle)&&(identical(other.monochromeTrayIcon, _this.monochromeTrayIcon) || other.monochromeTrayIcon == _this.monochromeTrayIcon)&&(identical(other.checkCertificate, _this.checkCertificate) || other.checkCertificate == _this.checkCertificate)&&const DeepCollectionEquality().equals(other.userAgents, _this.userAgents)&&const DeepCollectionEquality().equals(other.filters, _this.filters)&&(identical(other.hideIp, _this.hideIp) || other.hideIp == _this.hideIp)&&(identical(other.editorLineWrap, _this.editorLineWrap) || other.editorLineWrap == _this.editorLineWrap)&&(identical(other.editorFontSize, _this.editorFontSize) || other.editorFontSize == _this.editorFontSize)&&const DeepCollectionEquality().equals(other.serviceOrder, _this.serviceOrder)&&const DeepCollectionEquality().equals(other.disabledServices, _this.disabledServices)&&const DeepCollectionEquality().equals(other.tableColumnWidths, _this.tableColumnWidths));
+ }
+ 
+ @JsonKey(includeFromJson: false, includeToJson: false)
+ @override
+ int get hashCode {
+   final _this = this as AppSettingProps;
+-  return Object.hashAll([runtimeType,_this.locale,const DeepCollectionEquality().hash(_this.dashboardWidgets),_this.onlyStatisticsProxy,_this.showNotificationStopAction,_this.autoLaunch,_this.silentLaunch,_this.autoRun,_this.openLogs,_this.closeConnections,_this.delayTestTimeout,_this.tabAnimation,_this.floatingNavigationBar,_this.autoCheckUpdate,_this.updateChannel,_this.sidebarExpanded,_this.acceptedDisclaimerVersion,_this.minimizeOnExit,_this.hidden,_this.developerMode,_this.restoreStrategy,_this.showTrayTitle,_this.monochromeTrayIcon,_this.checkCertificate,const DeepCollectionEquality().hash(_this.userAgents),const DeepCollectionEquality().hash(_this.filters),_this.hideIp,_this.editorLineWrap,_this.editorFontSize,const DeepCollectionEquality().hash(_this.serviceOrder),const DeepCollectionEquality().hash(_this.disabledServices),const DeepCollectionEquality().hash(_this.tableColumnWidths)]);
++  return Object.hashAll([runtimeType,_this.locale,const DeepCollectionEquality().hash(_this.dashboardWidgets),_this.onlyStatisticsProxy,_this.showNotificationStopAction,_this.autoLaunch,_this.silentLaunch,_this.autoRun,_this.openLogs,_this.closeConnections,_this.delayTestTimeout,_this.tlsFragmentMode,_this.newConnectionInterval,_this.tabAnimation,_this.floatingNavigationBar,_this.autoCheckUpdate,_this.updateChannel,_this.sidebarExpanded,_this.acceptedDisclaimerVersion,_this.minimizeOnExit,_this.hidden,_this.developerMode,_this.restoreStrategy,_this.showTrayTitle,_this.monochromeTrayIcon,_this.checkCertificate,const DeepCollectionEquality().hash(_this.userAgents),const DeepCollectionEquality().hash(_this.filters),_this.hideIp,_this.editorLineWrap,_this.editorFontSize,const DeepCollectionEquality().hash(_this.serviceOrder),const DeepCollectionEquality().hash(_this.disabledServices),const DeepCollectionEquality().hash(_this.tableColumnWidths)]);
+ }
+ 
+ @override
+ String toString() {
+   final _this = this as AppSettingProps;
+-  return 'AppSettingProps(locale: ${_this.locale}, dashboardWidgets: ${_this.dashboardWidgets}, onlyStatisticsProxy: ${_this.onlyStatisticsProxy}, showNotificationStopAction: ${_this.showNotificationStopAction}, autoLaunch: ${_this.autoLaunch}, silentLaunch: ${_this.silentLaunch}, autoRun: ${_this.autoRun}, openLogs: ${_this.openLogs}, closeConnections: ${_this.closeConnections}, delayTestTimeout: ${_this.delayTestTimeout}, tabAnimation: ${_this.tabAnimation}, floatingNavigationBar: ${_this.floatingNavigationBar}, autoCheckUpdate: ${_this.autoCheckUpdate}, updateChannel: ${_this.updateChannel}, sidebarExpanded: ${_this.sidebarExpanded}, acceptedDisclaimerVersion: ${_this.acceptedDisclaimerVersion}, minimizeOnExit: ${_this.minimizeOnExit}, hidden: ${_this.hidden}, developerMode: ${_this.developerMode}, restoreStrategy: ${_this.restoreStrategy}, showTrayTitle: ${_this.showTrayTitle}, monochromeTrayIcon: ${_this.monochromeTrayIcon}, checkCertificate: ${_this.checkCertificate}, userAgents: ${_this.userAgents}, filters: ${_this.filters}, hideIp: ${_this.hideIp}, editorLineWrap: ${_this.editorLineWrap}, editorFontSize: ${_this.editorFontSize}, serviceOrder: ${_this.serviceOrder}, disabledServices: ${_this.disabledServices}, tableColumnWidths: ${_this.tableColumnWidths})';
++  return 'AppSettingProps(locale: ${_this.locale}, dashboardWidgets: ${_this.dashboardWidgets}, onlyStatisticsProxy: ${_this.onlyStatisticsProxy}, showNotificationStopAction: ${_this.showNotificationStopAction}, autoLaunch: ${_this.autoLaunch}, silentLaunch: ${_this.silentLaunch}, autoRun: ${_this.autoRun}, openLogs: ${_this.openLogs}, closeConnections: ${_this.closeConnections}, delayTestTimeout: ${_this.delayTestTimeout}, tlsFragmentMode: ${_this.tlsFragmentMode}, newConnectionInterval: ${_this.newConnectionInterval}, tabAnimation: ${_this.tabAnimation}, floatingNavigationBar: ${_this.floatingNavigationBar}, autoCheckUpdate: ${_this.autoCheckUpdate}, updateChannel: ${_this.updateChannel}, sidebarExpanded: ${_this.sidebarExpanded}, acceptedDisclaimerVersion: ${_this.acceptedDisclaimerVersion}, minimizeOnExit: ${_this.minimizeOnExit}, hidden: ${_this.hidden}, developerMode: ${_this.developerMode}, restoreStrategy: ${_this.restoreStrategy}, showTrayTitle: ${_this.showTrayTitle}, monochromeTrayIcon: ${_this.monochromeTrayIcon}, checkCertificate: ${_this.checkCertificate}, userAgents: ${_this.userAgents}, filters: ${_this.filters}, hideIp: ${_this.hideIp}, editorLineWrap: ${_this.editorLineWrap}, editorFontSize: ${_this.editorFontSize}, serviceOrder: ${_this.serviceOrder}, disabledServices: ${_this.disabledServices}, tableColumnWidths: ${_this.tableColumnWidths})';
+ }
+ 
+ 
+@@ -327,7 +327,7 @@ abstract mixin class $AppSettingPropsCopyWith<$Res>  {
+   factory $AppSettingPropsCopyWith(AppSettingProps value, $Res Function(AppSettingProps) _then) = _$AppSettingPropsCopyWithImpl;
+ @useResult
+ $Res call({
+- String? locale,@JsonKey(fromJson: dashboardWidgetsFromJson) List<DashboardWidget> dashboardWidgets, bool onlyStatisticsProxy, bool showNotificationStopAction, bool autoLaunch, bool silentLaunch, bool autoRun, bool openLogs, bool closeConnections, int delayTestTimeout,@JsonKey(readValue: _readTabAnimation) TabAnimation tabAnimation, bool floatingNavigationBar, bool autoCheckUpdate, UpdateChannel updateChannel,@JsonKey(readValue: _readSidebarExpanded) bool sidebarExpanded, int acceptedDisclaimerVersion, bool minimizeOnExit, bool hidden, bool developerMode, RestoreStrategy restoreStrategy, bool showTrayTitle, bool monochromeTrayIcon, bool checkCertificate,@JsonKey(readValue: _readUserAgents) List<String> userAgents, List<Filter> filters, bool hideIp, bool editorLineWrap, EditorFontSize editorFontSize, List<String> serviceOrder, List<String> disabledServices, Map<String, Map<String, double>> tableColumnWidths
++ String? locale,@JsonKey(fromJson: dashboardWidgetsFromJson) List<DashboardWidget> dashboardWidgets, bool onlyStatisticsProxy, bool showNotificationStopAction, bool autoLaunch, bool silentLaunch, bool autoRun, bool openLogs, bool closeConnections, int delayTestTimeout, TlsFragmentMode tlsFragmentMode, int newConnectionInterval,@JsonKey(readValue: _readTabAnimation) TabAnimation tabAnimation, bool floatingNavigationBar, bool autoCheckUpdate, UpdateChannel updateChannel,@JsonKey(readValue: _readSidebarExpanded) bool sidebarExpanded, int acceptedDisclaimerVersion, bool minimizeOnExit, bool hidden, bool developerMode, RestoreStrategy restoreStrategy, bool showTrayTitle, bool monochromeTrayIcon, bool checkCertificate,@JsonKey(readValue: _readUserAgents) List<String> userAgents, List<Filter> filters, bool hideIp, bool editorLineWrap, EditorFontSize editorFontSize, List<String> serviceOrder, List<String> disabledServices, Map<String, Map<String, double>> tableColumnWidths
+ });
+ 
+ 
+@@ -344,7 +344,7 @@ class _$AppSettingPropsCopyWithImpl<$Res>
+ 
+ /// Create a copy of AppSettingProps
+ /// with the given fields replaced by the non-null parameter values.
+-@pragma('vm:prefer-inline') @override $Res call({Object? locale = freezed,Object? dashboardWidgets = null,Object? onlyStatisticsProxy = null,Object? showNotificationStopAction = null,Object? autoLaunch = null,Object? silentLaunch = null,Object? autoRun = null,Object? openLogs = null,Object? closeConnections = null,Object? delayTestTimeout = null,Object? tabAnimation = null,Object? floatingNavigationBar = null,Object? autoCheckUpdate = null,Object? updateChannel = null,Object? sidebarExpanded = null,Object? acceptedDisclaimerVersion = null,Object? minimizeOnExit = null,Object? hidden = null,Object? developerMode = null,Object? restoreStrategy = null,Object? showTrayTitle = null,Object? monochromeTrayIcon = null,Object? checkCertificate = null,Object? userAgents = null,Object? filters = null,Object? hideIp = null,Object? editorLineWrap = null,Object? editorFontSize = null,Object? serviceOrder = null,Object? disabledServices = null,Object? tableColumnWidths = null,}) {
++@pragma('vm:prefer-inline') @override $Res call({Object? locale = freezed,Object? dashboardWidgets = null,Object? onlyStatisticsProxy = null,Object? showNotificationStopAction = null,Object? autoLaunch = null,Object? silentLaunch = null,Object? autoRun = null,Object? openLogs = null,Object? closeConnections = null,Object? delayTestTimeout = null,Object? tlsFragmentMode = null,Object? newConnectionInterval = null,Object? tabAnimation = null,Object? floatingNavigationBar = null,Object? autoCheckUpdate = null,Object? updateChannel = null,Object? sidebarExpanded = null,Object? acceptedDisclaimerVersion = null,Object? minimizeOnExit = null,Object? hidden = null,Object? developerMode = null,Object? restoreStrategy = null,Object? showTrayTitle = null,Object? monochromeTrayIcon = null,Object? checkCertificate = null,Object? userAgents = null,Object? filters = null,Object? hideIp = null,Object? editorLineWrap = null,Object? editorFontSize = null,Object? serviceOrder = null,Object? disabledServices = null,Object? tableColumnWidths = null,}) {
+   return _then(AppSettingProps(
+ locale: freezed == locale ? _self.locale : locale // ignore: cast_nullable_to_non_nullable
+ as String?,dashboardWidgets: null == dashboardWidgets ? _self.dashboardWidgets : dashboardWidgets // ignore: cast_nullable_to_non_nullable
+@@ -356,6 +356,8 @@ as bool,autoRun: null == autoRun ? _self.autoRun : autoRun // ignore: cast_nulla
+ as bool,openLogs: null == openLogs ? _self.openLogs : openLogs // ignore: cast_nullable_to_non_nullable
+ as bool,closeConnections: null == closeConnections ? _self.closeConnections : closeConnections // ignore: cast_nullable_to_non_nullable
+ as bool,delayTestTimeout: null == delayTestTimeout ? _self.delayTestTimeout : delayTestTimeout // ignore: cast_nullable_to_non_nullable
++as int,tlsFragmentMode: null == tlsFragmentMode ? _self.tlsFragmentMode : tlsFragmentMode // ignore: cast_nullable_to_non_nullable
++as TlsFragmentMode,newConnectionInterval: null == newConnectionInterval ? _self.newConnectionInterval : newConnectionInterval // ignore: cast_nullable_to_non_nullable
+ as int,tabAnimation: null == tabAnimation ? _self.tabAnimation : tabAnimation // ignore: cast_nullable_to_non_nullable
+ as TabAnimation,floatingNavigationBar: null == floatingNavigationBar ? _self.floatingNavigationBar : floatingNavigationBar // ignore: cast_nullable_to_non_nullable
+ as bool,autoCheckUpdate: null == autoCheckUpdate ? _self.autoCheckUpdate : autoCheckUpdate // ignore: cast_nullable_to_non_nullable
+@@ -462,10 +464,10 @@ return $default(_that);case _:
+ /// }
+ /// ```
+ 
+-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String? locale, @JsonKey(fromJson: dashboardWidgetsFromJson)  List<DashboardWidget> dashboardWidgets,  bool onlyStatisticsProxy,  bool showNotificationStopAction,  bool autoLaunch,  bool silentLaunch,  bool autoRun,  bool openLogs,  bool closeConnections,  int delayTestTimeout, @JsonKey(readValue: _readTabAnimation)  TabAnimation tabAnimation,  bool floatingNavigationBar,  bool autoCheckUpdate,  UpdateChannel updateChannel, @JsonKey(readValue: _readSidebarExpanded)  bool sidebarExpanded,  int acceptedDisclaimerVersion,  bool minimizeOnExit,  bool hidden,  bool developerMode,  RestoreStrategy restoreStrategy,  bool showTrayTitle,  bool monochromeTrayIcon,  bool checkCertificate, @JsonKey(readValue: _readUserAgents)  List<String> userAgents,  List<Filter> filters,  bool hideIp,  bool editorLineWrap,  EditorFontSize editorFontSize,  List<String> serviceOrder,  List<String> disabledServices,  Map<String, Map<String, double>> tableColumnWidths)?  $default,{required TResult orElse(),}) {final _that = this;
++@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String? locale, @JsonKey(fromJson: dashboardWidgetsFromJson)  List<DashboardWidget> dashboardWidgets,  bool onlyStatisticsProxy,  bool showNotificationStopAction,  bool autoLaunch,  bool silentLaunch,  bool autoRun,  bool openLogs,  bool closeConnections,  int delayTestTimeout,  TlsFragmentMode tlsFragmentMode,  int newConnectionInterval, @JsonKey(readValue: _readTabAnimation)  TabAnimation tabAnimation,  bool floatingNavigationBar,  bool autoCheckUpdate,  UpdateChannel updateChannel, @JsonKey(readValue: _readSidebarExpanded)  bool sidebarExpanded,  int acceptedDisclaimerVersion,  bool minimizeOnExit,  bool hidden,  bool developerMode,  RestoreStrategy restoreStrategy,  bool showTrayTitle,  bool monochromeTrayIcon,  bool checkCertificate, @JsonKey(readValue: _readUserAgents)  List<String> userAgents,  List<Filter> filters,  bool hideIp,  bool editorLineWrap,  EditorFontSize editorFontSize,  List<String> serviceOrder,  List<String> disabledServices,  Map<String, Map<String, double>> tableColumnWidths)?  $default,{required TResult orElse(),}) {final _that = this;
+ switch (_that) {
+ case _AppSettingProps() when $default != null:
+-return $default(_that.locale,_that.dashboardWidgets,_that.onlyStatisticsProxy,_that.showNotificationStopAction,_that.autoLaunch,_that.silentLaunch,_that.autoRun,_that.openLogs,_that.closeConnections,_that.delayTestTimeout,_that.tabAnimation,_that.floatingNavigationBar,_that.autoCheckUpdate,_that.updateChannel,_that.sidebarExpanded,_that.acceptedDisclaimerVersion,_that.minimizeOnExit,_that.hidden,_that.developerMode,_that.restoreStrategy,_that.showTrayTitle,_that.monochromeTrayIcon,_that.checkCertificate,_that.userAgents,_that.filters,_that.hideIp,_that.editorLineWrap,_that.editorFontSize,_that.serviceOrder,_that.disabledServices,_that.tableColumnWidths);case _:
++return $default(_that.locale,_that.dashboardWidgets,_that.onlyStatisticsProxy,_that.showNotificationStopAction,_that.autoLaunch,_that.silentLaunch,_that.autoRun,_that.openLogs,_that.closeConnections,_that.delayTestTimeout,_that.tlsFragmentMode,_that.newConnectionInterval,_that.tabAnimation,_that.floatingNavigationBar,_that.autoCheckUpdate,_that.updateChannel,_that.sidebarExpanded,_that.acceptedDisclaimerVersion,_that.minimizeOnExit,_that.hidden,_that.developerMode,_that.restoreStrategy,_that.showTrayTitle,_that.monochromeTrayIcon,_that.checkCertificate,_that.userAgents,_that.filters,_that.hideIp,_that.editorLineWrap,_that.editorFontSize,_that.serviceOrder,_that.disabledServices,_that.tableColumnWidths);case _:
+   return orElse();
+ 
+ }
+@@ -483,10 +485,10 @@ return $default(_that.locale,_that.dashboardWidgets,_that.onlyStatisticsProxy,_t
+ /// }
+ /// ```
+ 
+-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String? locale, @JsonKey(fromJson: dashboardWidgetsFromJson)  List<DashboardWidget> dashboardWidgets,  bool onlyStatisticsProxy,  bool showNotificationStopAction,  bool autoLaunch,  bool silentLaunch,  bool autoRun,  bool openLogs,  bool closeConnections,  int delayTestTimeout, @JsonKey(readValue: _readTabAnimation)  TabAnimation tabAnimation,  bool floatingNavigationBar,  bool autoCheckUpdate,  UpdateChannel updateChannel, @JsonKey(readValue: _readSidebarExpanded)  bool sidebarExpanded,  int acceptedDisclaimerVersion,  bool minimizeOnExit,  bool hidden,  bool developerMode,  RestoreStrategy restoreStrategy,  bool showTrayTitle,  bool monochromeTrayIcon,  bool checkCertificate, @JsonKey(readValue: _readUserAgents)  List<String> userAgents,  List<Filter> filters,  bool hideIp,  bool editorLineWrap,  EditorFontSize editorFontSize,  List<String> serviceOrder,  List<String> disabledServices,  Map<String, Map<String, double>> tableColumnWidths)  $default,) {final _that = this;
++@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String? locale, @JsonKey(fromJson: dashboardWidgetsFromJson)  List<DashboardWidget> dashboardWidgets,  bool onlyStatisticsProxy,  bool showNotificationStopAction,  bool autoLaunch,  bool silentLaunch,  bool autoRun,  bool openLogs,  bool closeConnections,  int delayTestTimeout,  TlsFragmentMode tlsFragmentMode,  int newConnectionInterval, @JsonKey(readValue: _readTabAnimation)  TabAnimation tabAnimation,  bool floatingNavigationBar,  bool autoCheckUpdate,  UpdateChannel updateChannel, @JsonKey(readValue: _readSidebarExpanded)  bool sidebarExpanded,  int acceptedDisclaimerVersion,  bool minimizeOnExit,  bool hidden,  bool developerMode,  RestoreStrategy restoreStrategy,  bool showTrayTitle,  bool monochromeTrayIcon,  bool checkCertificate, @JsonKey(readValue: _readUserAgents)  List<String> userAgents,  List<Filter> filters,  bool hideIp,  bool editorLineWrap,  EditorFontSize editorFontSize,  List<String> serviceOrder,  List<String> disabledServices,  Map<String, Map<String, double>> tableColumnWidths)  $default,) {final _that = this;
+ switch (_that) {
+ case _AppSettingProps():
+-return $default(_that.locale,_that.dashboardWidgets,_that.onlyStatisticsProxy,_that.showNotificationStopAction,_that.autoLaunch,_that.silentLaunch,_that.autoRun,_that.openLogs,_that.closeConnections,_that.delayTestTimeout,_that.tabAnimation,_that.floatingNavigationBar,_that.autoCheckUpdate,_that.updateChannel,_that.sidebarExpanded,_that.acceptedDisclaimerVersion,_that.minimizeOnExit,_that.hidden,_that.developerMode,_that.restoreStrategy,_that.showTrayTitle,_that.monochromeTrayIcon,_that.checkCertificate,_that.userAgents,_that.filters,_that.hideIp,_that.editorLineWrap,_that.editorFontSize,_that.serviceOrder,_that.disabledServices,_that.tableColumnWidths);case _:
++return $default(_that.locale,_that.dashboardWidgets,_that.onlyStatisticsProxy,_that.showNotificationStopAction,_that.autoLaunch,_that.silentLaunch,_that.autoRun,_that.openLogs,_that.closeConnections,_that.delayTestTimeout,_that.tlsFragmentMode,_that.newConnectionInterval,_that.tabAnimation,_that.floatingNavigationBar,_that.autoCheckUpdate,_that.updateChannel,_that.sidebarExpanded,_that.acceptedDisclaimerVersion,_that.minimizeOnExit,_that.hidden,_that.developerMode,_that.restoreStrategy,_that.showTrayTitle,_that.monochromeTrayIcon,_that.checkCertificate,_that.userAgents,_that.filters,_that.hideIp,_that.editorLineWrap,_that.editorFontSize,_that.serviceOrder,_that.disabledServices,_that.tableColumnWidths);case _:
+   throw StateError('Unexpected subclass');
+ 
+ }
+@@ -503,10 +505,10 @@ return $default(_that.locale,_that.dashboardWidgets,_that.onlyStatisticsProxy,_t
+ /// }
+ /// ```
+ 
+-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String? locale, @JsonKey(fromJson: dashboardWidgetsFromJson)  List<DashboardWidget> dashboardWidgets,  bool onlyStatisticsProxy,  bool showNotificationStopAction,  bool autoLaunch,  bool silentLaunch,  bool autoRun,  bool openLogs,  bool closeConnections,  int delayTestTimeout, @JsonKey(readValue: _readTabAnimation)  TabAnimation tabAnimation,  bool floatingNavigationBar,  bool autoCheckUpdate,  UpdateChannel updateChannel, @JsonKey(readValue: _readSidebarExpanded)  bool sidebarExpanded,  int acceptedDisclaimerVersion,  bool minimizeOnExit,  bool hidden,  bool developerMode,  RestoreStrategy restoreStrategy,  bool showTrayTitle,  bool monochromeTrayIcon,  bool checkCertificate, @JsonKey(readValue: _readUserAgents)  List<String> userAgents,  List<Filter> filters,  bool hideIp,  bool editorLineWrap,  EditorFontSize editorFontSize,  List<String> serviceOrder,  List<String> disabledServices,  Map<String, Map<String, double>> tableColumnWidths)?  $default,) {final _that = this;
++@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String? locale, @JsonKey(fromJson: dashboardWidgetsFromJson)  List<DashboardWidget> dashboardWidgets,  bool onlyStatisticsProxy,  bool showNotificationStopAction,  bool autoLaunch,  bool silentLaunch,  bool autoRun,  bool openLogs,  bool closeConnections,  int delayTestTimeout,  TlsFragmentMode tlsFragmentMode,  int newConnectionInterval, @JsonKey(readValue: _readTabAnimation)  TabAnimation tabAnimation,  bool floatingNavigationBar,  bool autoCheckUpdate,  UpdateChannel updateChannel, @JsonKey(readValue: _readSidebarExpanded)  bool sidebarExpanded,  int acceptedDisclaimerVersion,  bool minimizeOnExit,  bool hidden,  bool developerMode,  RestoreStrategy restoreStrategy,  bool showTrayTitle,  bool monochromeTrayIcon,  bool checkCertificate, @JsonKey(readValue: _readUserAgents)  List<String> userAgents,  List<Filter> filters,  bool hideIp,  bool editorLineWrap,  EditorFontSize editorFontSize,  List<String> serviceOrder,  List<String> disabledServices,  Map<String, Map<String, double>> tableColumnWidths)?  $default,) {final _that = this;
+ switch (_that) {
+ case _AppSettingProps() when $default != null:
+-return $default(_that.locale,_that.dashboardWidgets,_that.onlyStatisticsProxy,_that.showNotificationStopAction,_that.autoLaunch,_that.silentLaunch,_that.autoRun,_that.openLogs,_that.closeConnections,_that.delayTestTimeout,_that.tabAnimation,_that.floatingNavigationBar,_that.autoCheckUpdate,_that.updateChannel,_that.sidebarExpanded,_that.acceptedDisclaimerVersion,_that.minimizeOnExit,_that.hidden,_that.developerMode,_that.restoreStrategy,_that.showTrayTitle,_that.monochromeTrayIcon,_that.checkCertificate,_that.userAgents,_that.filters,_that.hideIp,_that.editorLineWrap,_that.editorFontSize,_that.serviceOrder,_that.disabledServices,_that.tableColumnWidths);case _:
++return $default(_that.locale,_that.dashboardWidgets,_that.onlyStatisticsProxy,_that.showNotificationStopAction,_that.autoLaunch,_that.silentLaunch,_that.autoRun,_that.openLogs,_that.closeConnections,_that.delayTestTimeout,_that.tlsFragmentMode,_that.newConnectionInterval,_that.tabAnimation,_that.floatingNavigationBar,_that.autoCheckUpdate,_that.updateChannel,_that.sidebarExpanded,_that.acceptedDisclaimerVersion,_that.minimizeOnExit,_that.hidden,_that.developerMode,_that.restoreStrategy,_that.showTrayTitle,_that.monochromeTrayIcon,_that.checkCertificate,_that.userAgents,_that.filters,_that.hideIp,_that.editorLineWrap,_that.editorFontSize,_that.serviceOrder,_that.disabledServices,_that.tableColumnWidths);case _:
+   return null;
+ 
+ }
+@@ -518,7 +520,7 @@ return $default(_that.locale,_that.dashboardWidgets,_that.onlyStatisticsProxy,_t
+ @JsonSerializable()
+ 
+ class _AppSettingProps implements AppSettingProps {
+-  const _AppSettingProps({this.locale, @JsonKey(fromJson: dashboardWidgetsFromJson)  List<DashboardWidget> dashboardWidgets = defaultDashboardWidgets, this.onlyStatisticsProxy = false, this.showNotificationStopAction = true, this.autoLaunch = false, this.silentLaunch = false, this.autoRun = false, this.openLogs = false, this.closeConnections = true, this.delayTestTimeout = defaultDelayTestTimeout, @JsonKey(readValue: _readTabAnimation) this.tabAnimation = TabAnimation.fade, this.floatingNavigationBar = true, this.autoCheckUpdate = true, this.updateChannel = UpdateChannel.stable, @JsonKey(readValue: _readSidebarExpanded) this.sidebarExpanded = true, this.acceptedDisclaimerVersion = 0, this.minimizeOnExit = true, this.hidden = false, this.developerMode = false, this.restoreStrategy = RestoreStrategy.compatible, this.showTrayTitle = true, this.monochromeTrayIcon = true, this.checkCertificate = true, @JsonKey(readValue: _readUserAgents)  List<String> userAgents = defaultUserAgents,  List<Filter> filters = defaultFilters, this.hideIp = false, this.editorLineWrap = false, this.editorFontSize = EditorFontSize.standard,  List<String> serviceOrder = const [],  List<String> disabledServices = const [],  Map<String, Map<String, double>> tableColumnWidths = const {}}): _dashboardWidgets = dashboardWidgets,_userAgents = userAgents,_filters = filters,_serviceOrder = serviceOrder,_disabledServices = disabledServices,_tableColumnWidths = tableColumnWidths;
++  const _AppSettingProps({this.locale, @JsonKey(fromJson: dashboardWidgetsFromJson)  List<DashboardWidget> dashboardWidgets = defaultDashboardWidgets, this.onlyStatisticsProxy = false, this.showNotificationStopAction = true, this.autoLaunch = false, this.silentLaunch = false, this.autoRun = false, this.openLogs = false, this.closeConnections = true, this.delayTestTimeout = defaultDelayTestTimeout, this.tlsFragmentMode = TlsFragmentMode.off, this.newConnectionInterval = defaultNewConnectionInterval, @JsonKey(readValue: _readTabAnimation) this.tabAnimation = TabAnimation.fade, this.floatingNavigationBar = true, this.autoCheckUpdate = true, this.updateChannel = UpdateChannel.stable, @JsonKey(readValue: _readSidebarExpanded) this.sidebarExpanded = true, this.acceptedDisclaimerVersion = 0, this.minimizeOnExit = true, this.hidden = false, this.developerMode = false, this.restoreStrategy = RestoreStrategy.compatible, this.showTrayTitle = true, this.monochromeTrayIcon = true, this.checkCertificate = true, @JsonKey(readValue: _readUserAgents)  List<String> userAgents = defaultUserAgents,  List<Filter> filters = defaultFilters, this.hideIp = false, this.editorLineWrap = false, this.editorFontSize = EditorFontSize.standard,  List<String> serviceOrder = const [],  List<String> disabledServices = const [],  Map<String, Map<String, double>> tableColumnWidths = const {}}): _dashboardWidgets = dashboardWidgets,_userAgents = userAgents,_filters = filters,_serviceOrder = serviceOrder,_disabledServices = disabledServices,_tableColumnWidths = tableColumnWidths;
+   factory _AppSettingProps.fromJson(Map<String, dynamic> json) => _$AppSettingPropsFromJson(json);
+ 
+ @override final  String? locale;
+@@ -537,6 +539,8 @@ class _AppSettingProps implements AppSettingProps {
+ @override@JsonKey() final  bool openLogs;
+ @override@JsonKey() final  bool closeConnections;
+ @override@JsonKey() final  int delayTestTimeout;
++@override@JsonKey() final  TlsFragmentMode tlsFragmentMode;
++@override@JsonKey() final  int newConnectionInterval;
+ @override@JsonKey(readValue: _readTabAnimation) final  TabAnimation tabAnimation;
+ @override@JsonKey() final  bool floatingNavigationBar;
+ @override@JsonKey() final  bool autoCheckUpdate;
+@@ -602,18 +606,18 @@ Map<String, dynamic> toJson() {
+ 
+ @override
+ bool operator ==(Object other) {
+-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _AppSettingProps&&(identical(other.locale, locale) || other.locale == locale)&&const DeepCollectionEquality().equals(other.dashboardWidgets, _dashboardWidgets)&&(identical(other.onlyStatisticsProxy, onlyStatisticsProxy) || other.onlyStatisticsProxy == onlyStatisticsProxy)&&(identical(other.showNotificationStopAction, showNotificationStopAction) || other.showNotificationStopAction == showNotificationStopAction)&&(identical(other.autoLaunch, autoLaunch) || other.autoLaunch == autoLaunch)&&(identical(other.silentLaunch, silentLaunch) || other.silentLaunch == silentLaunch)&&(identical(other.autoRun, autoRun) || other.autoRun == autoRun)&&(identical(other.openLogs, openLogs) || other.openLogs == openLogs)&&(identical(other.closeConnections, closeConnections) || other.closeConnections == closeConnections)&&(identical(other.delayTestTimeout, delayTestTimeout) || other.delayTestTimeout == delayTestTimeout)&&(identical(other.tabAnimation, tabAnimation) || other.tabAnimation == tabAnimation)&&(identical(other.floatingNavigationBar, floatingNavigationBar) || other.floatingNavigationBar == floatingNavigationBar)&&(identical(other.autoCheckUpdate, autoCheckUpdate) || other.autoCheckUpdate == autoCheckUpdate)&&(identical(other.updateChannel, updateChannel) || other.updateChannel == updateChannel)&&(identical(other.sidebarExpanded, sidebarExpanded) || other.sidebarExpanded == sidebarExpanded)&&(identical(other.acceptedDisclaimerVersion, acceptedDisclaimerVersion) || other.acceptedDisclaimerVersion == acceptedDisclaimerVersion)&&(identical(other.minimizeOnExit, minimizeOnExit) || other.minimizeOnExit == minimizeOnExit)&&(identical(other.hidden, hidden) || other.hidden == hidden)&&(identical(other.developerMode, developerMode) || other.developerMode == developerMode)&&(identical(other.restoreStrategy, restoreStrategy) || other.restoreStrategy == restoreStrategy)&&(identical(other.showTrayTitle, showTrayTitle) || other.showTrayTitle == showTrayTitle)&&(identical(other.monochromeTrayIcon, monochromeTrayIcon) || other.monochromeTrayIcon == monochromeTrayIcon)&&(identical(other.checkCertificate, checkCertificate) || other.checkCertificate == checkCertificate)&&const DeepCollectionEquality().equals(other.userAgents, _userAgents)&&const DeepCollectionEquality().equals(other.filters, _filters)&&(identical(other.hideIp, hideIp) || other.hideIp == hideIp)&&(identical(other.editorLineWrap, editorLineWrap) || other.editorLineWrap == editorLineWrap)&&(identical(other.editorFontSize, editorFontSize) || other.editorFontSize == editorFontSize)&&const DeepCollectionEquality().equals(other.serviceOrder, _serviceOrder)&&const DeepCollectionEquality().equals(other.disabledServices, _disabledServices)&&const DeepCollectionEquality().equals(other.tableColumnWidths, _tableColumnWidths));
++    return identical(this, other) || (other.runtimeType == runtimeType&&other is _AppSettingProps&&(identical(other.locale, locale) || other.locale == locale)&&const DeepCollectionEquality().equals(other.dashboardWidgets, _dashboardWidgets)&&(identical(other.onlyStatisticsProxy, onlyStatisticsProxy) || other.onlyStatisticsProxy == onlyStatisticsProxy)&&(identical(other.showNotificationStopAction, showNotificationStopAction) || other.showNotificationStopAction == showNotificationStopAction)&&(identical(other.autoLaunch, autoLaunch) || other.autoLaunch == autoLaunch)&&(identical(other.silentLaunch, silentLaunch) || other.silentLaunch == silentLaunch)&&(identical(other.autoRun, autoRun) || other.autoRun == autoRun)&&(identical(other.openLogs, openLogs) || other.openLogs == openLogs)&&(identical(other.closeConnections, closeConnections) || other.closeConnections == closeConnections)&&(identical(other.delayTestTimeout, delayTestTimeout) || other.delayTestTimeout == delayTestTimeout)&&(identical(other.tlsFragmentMode, tlsFragmentMode) || other.tlsFragmentMode == tlsFragmentMode)&&(identical(other.newConnectionInterval, newConnectionInterval) || other.newConnectionInterval == newConnectionInterval)&&(identical(other.tabAnimation, tabAnimation) || other.tabAnimation == tabAnimation)&&(identical(other.floatingNavigationBar, floatingNavigationBar) || other.floatingNavigationBar == floatingNavigationBar)&&(identical(other.autoCheckUpdate, autoCheckUpdate) || other.autoCheckUpdate == autoCheckUpdate)&&(identical(other.updateChannel, updateChannel) || other.updateChannel == updateChannel)&&(identical(other.sidebarExpanded, sidebarExpanded) || other.sidebarExpanded == sidebarExpanded)&&(identical(other.acceptedDisclaimerVersion, acceptedDisclaimerVersion) || other.acceptedDisclaimerVersion == acceptedDisclaimerVersion)&&(identical(other.minimizeOnExit, minimizeOnExit) || other.minimizeOnExit == minimizeOnExit)&&(identical(other.hidden, hidden) || other.hidden == hidden)&&(identical(other.developerMode, developerMode) || other.developerMode == developerMode)&&(identical(other.restoreStrategy, restoreStrategy) || other.restoreStrategy == restoreStrategy)&&(identical(other.showTrayTitle, showTrayTitle) || other.showTrayTitle == showTrayTitle)&&(identical(other.monochromeTrayIcon, monochromeTrayIcon) || other.monochromeTrayIcon == monochromeTrayIcon)&&(identical(other.checkCertificate, checkCertificate) || other.checkCertificate == checkCertificate)&&const DeepCollectionEquality().equals(other.userAgents, _userAgents)&&const DeepCollectionEquality().equals(other.filters, _filters)&&(identical(other.hideIp, hideIp) || other.hideIp == hideIp)&&(identical(other.editorLineWrap, editorLineWrap) || other.editorLineWrap == editorLineWrap)&&(identical(other.editorFontSize, editorFontSize) || other.editorFontSize == editorFontSize)&&const DeepCollectionEquality().equals(other.serviceOrder, _serviceOrder)&&const DeepCollectionEquality().equals(other.disabledServices, _disabledServices)&&const DeepCollectionEquality().equals(other.tableColumnWidths, _tableColumnWidths));
+ }
+ 
+ @JsonKey(includeFromJson: false, includeToJson: false)
+ @override
+ int get hashCode {
+-    return Object.hashAll([runtimeType,locale,const DeepCollectionEquality().hash(_dashboardWidgets),onlyStatisticsProxy,showNotificationStopAction,autoLaunch,silentLaunch,autoRun,openLogs,closeConnections,delayTestTimeout,tabAnimation,floatingNavigationBar,autoCheckUpdate,updateChannel,sidebarExpanded,acceptedDisclaimerVersion,minimizeOnExit,hidden,developerMode,restoreStrategy,showTrayTitle,monochromeTrayIcon,checkCertificate,const DeepCollectionEquality().hash(_userAgents),const DeepCollectionEquality().hash(_filters),hideIp,editorLineWrap,editorFontSize,const DeepCollectionEquality().hash(_serviceOrder),const DeepCollectionEquality().hash(_disabledServices),const DeepCollectionEquality().hash(_tableColumnWidths)]);
++    return Object.hashAll([runtimeType,locale,const DeepCollectionEquality().hash(_dashboardWidgets),onlyStatisticsProxy,showNotificationStopAction,autoLaunch,silentLaunch,autoRun,openLogs,closeConnections,delayTestTimeout,tlsFragmentMode,newConnectionInterval,tabAnimation,floatingNavigationBar,autoCheckUpdate,updateChannel,sidebarExpanded,acceptedDisclaimerVersion,minimizeOnExit,hidden,developerMode,restoreStrategy,showTrayTitle,monochromeTrayIcon,checkCertificate,const DeepCollectionEquality().hash(_userAgents),const DeepCollectionEquality().hash(_filters),hideIp,editorLineWrap,editorFontSize,const DeepCollectionEquality().hash(_serviceOrder),const DeepCollectionEquality().hash(_disabledServices),const DeepCollectionEquality().hash(_tableColumnWidths)]);
+ }
+ 
+ @override
+ String toString() {
+-    return 'AppSettingProps(locale: $locale, dashboardWidgets: $dashboardWidgets, onlyStatisticsProxy: $onlyStatisticsProxy, showNotificationStopAction: $showNotificationStopAction, autoLaunch: $autoLaunch, silentLaunch: $silentLaunch, autoRun: $autoRun, openLogs: $openLogs, closeConnections: $closeConnections, delayTestTimeout: $delayTestTimeout, tabAnimation: $tabAnimation, floatingNavigationBar: $floatingNavigationBar, autoCheckUpdate: $autoCheckUpdate, updateChannel: $updateChannel, sidebarExpanded: $sidebarExpanded, acceptedDisclaimerVersion: $acceptedDisclaimerVersion, minimizeOnExit: $minimizeOnExit, hidden: $hidden, developerMode: $developerMode, restoreStrategy: $restoreStrategy, showTrayTitle: $showTrayTitle, monochromeTrayIcon: $monochromeTrayIcon, checkCertificate: $checkCertificate, userAgents: $userAgents, filters: $filters, hideIp: $hideIp, editorLineWrap: $editorLineWrap, editorFontSize: $editorFontSize, serviceOrder: $serviceOrder, disabledServices: $disabledServices, tableColumnWidths: $tableColumnWidths)';
++    return 'AppSettingProps(locale: $locale, dashboardWidgets: $dashboardWidgets, onlyStatisticsProxy: $onlyStatisticsProxy, showNotificationStopAction: $showNotificationStopAction, autoLaunch: $autoLaunch, silentLaunch: $silentLaunch, autoRun: $autoRun, openLogs: $openLogs, closeConnections: $closeConnections, delayTestTimeout: $delayTestTimeout, tlsFragmentMode: $tlsFragmentMode, newConnectionInterval: $newConnectionInterval, tabAnimation: $tabAnimation, floatingNavigationBar: $floatingNavigationBar, autoCheckUpdate: $autoCheckUpdate, updateChannel: $updateChannel, sidebarExpanded: $sidebarExpanded, acceptedDisclaimerVersion: $acceptedDisclaimerVersion, minimizeOnExit: $minimizeOnExit, hidden: $hidden, developerMode: $developerMode, restoreStrategy: $restoreStrategy, showTrayTitle: $showTrayTitle, monochromeTrayIcon: $monochromeTrayIcon, checkCertificate: $checkCertificate, userAgents: $userAgents, filters: $filters, hideIp: $hideIp, editorLineWrap: $editorLineWrap, editorFontSize: $editorFontSize, serviceOrder: $serviceOrder, disabledServices: $disabledServices, tableColumnWidths: $tableColumnWidths)';
+ }
+ 
+ 
+@@ -624,7 +628,7 @@ abstract mixin class _$AppSettingPropsCopyWith<$Res> implements $AppSettingProps
+   factory _$AppSettingPropsCopyWith(_AppSettingProps value, $Res Function(_AppSettingProps) _then) = __$AppSettingPropsCopyWithImpl;
+ @override @useResult
+ $Res call({
+- String? locale,@JsonKey(fromJson: dashboardWidgetsFromJson) List<DashboardWidget> dashboardWidgets, bool onlyStatisticsProxy, bool showNotificationStopAction, bool autoLaunch, bool silentLaunch, bool autoRun, bool openLogs, bool closeConnections, int delayTestTimeout,@JsonKey(readValue: _readTabAnimation) TabAnimation tabAnimation, bool floatingNavigationBar, bool autoCheckUpdate, UpdateChannel updateChannel,@JsonKey(readValue: _readSidebarExpanded) bool sidebarExpanded, int acceptedDisclaimerVersion, bool minimizeOnExit, bool hidden, bool developerMode, RestoreStrategy restoreStrategy, bool showTrayTitle, bool monochromeTrayIcon, bool checkCertificate,@JsonKey(readValue: _readUserAgents) List<String> userAgents, List<Filter> filters, bool hideIp, bool editorLineWrap, EditorFontSize editorFontSize, List<String> serviceOrder, List<String> disabledServices, Map<String, Map<String, double>> tableColumnWidths
++ String? locale,@JsonKey(fromJson: dashboardWidgetsFromJson) List<DashboardWidget> dashboardWidgets, bool onlyStatisticsProxy, bool showNotificationStopAction, bool autoLaunch, bool silentLaunch, bool autoRun, bool openLogs, bool closeConnections, int delayTestTimeout, TlsFragmentMode tlsFragmentMode, int newConnectionInterval,@JsonKey(readValue: _readTabAnimation) TabAnimation tabAnimation, bool floatingNavigationBar, bool autoCheckUpdate, UpdateChannel updateChannel,@JsonKey(readValue: _readSidebarExpanded) bool sidebarExpanded, int acceptedDisclaimerVersion, bool minimizeOnExit, bool hidden, bool developerMode, RestoreStrategy restoreStrategy, bool showTrayTitle, bool monochromeTrayIcon, bool checkCertificate,@JsonKey(readValue: _readUserAgents) List<String> userAgents, List<Filter> filters, bool hideIp, bool editorLineWrap, EditorFontSize editorFontSize, List<String> serviceOrder, List<String> disabledServices, Map<String, Map<String, double>> tableColumnWidths
+ });
+ 
+ 
+@@ -641,7 +645,7 @@ class __$AppSettingPropsCopyWithImpl<$Res>
+ 
+ /// Create a copy of AppSettingProps
+ /// with the given fields replaced by the non-null parameter values.
+-@override @pragma('vm:prefer-inline') $Res call({Object? locale = freezed,Object? dashboardWidgets = null,Object? onlyStatisticsProxy = null,Object? showNotificationStopAction = null,Object? autoLaunch = null,Object? silentLaunch = null,Object? autoRun = null,Object? openLogs = null,Object? closeConnections = null,Object? delayTestTimeout = null,Object? tabAnimation = null,Object? floatingNavigationBar = null,Object? autoCheckUpdate = null,Object? updateChannel = null,Object? sidebarExpanded = null,Object? acceptedDisclaimerVersion = null,Object? minimizeOnExit = null,Object? hidden = null,Object? developerMode = null,Object? restoreStrategy = null,Object? showTrayTitle = null,Object? monochromeTrayIcon = null,Object? checkCertificate = null,Object? userAgents = null,Object? filters = null,Object? hideIp = null,Object? editorLineWrap = null,Object? editorFontSize = null,Object? serviceOrder = null,Object? disabledServices = null,Object? tableColumnWidths = null,}) {
++@override @pragma('vm:prefer-inline') $Res call({Object? locale = freezed,Object? dashboardWidgets = null,Object? onlyStatisticsProxy = null,Object? showNotificationStopAction = null,Object? autoLaunch = null,Object? silentLaunch = null,Object? autoRun = null,Object? openLogs = null,Object? closeConnections = null,Object? delayTestTimeout = null,Object? tlsFragmentMode = null,Object? newConnectionInterval = null,Object? tabAnimation = null,Object? floatingNavigationBar = null,Object? autoCheckUpdate = null,Object? updateChannel = null,Object? sidebarExpanded = null,Object? acceptedDisclaimerVersion = null,Object? minimizeOnExit = null,Object? hidden = null,Object? developerMode = null,Object? restoreStrategy = null,Object? showTrayTitle = null,Object? monochromeTrayIcon = null,Object? checkCertificate = null,Object? userAgents = null,Object? filters = null,Object? hideIp = null,Object? editorLineWrap = null,Object? editorFontSize = null,Object? serviceOrder = null,Object? disabledServices = null,Object? tableColumnWidths = null,}) {
+   return _then(_AppSettingProps(
+ locale: freezed == locale ? _self.locale : locale // ignore: cast_nullable_to_non_nullable
+ as String?,dashboardWidgets: null == dashboardWidgets ? _self._dashboardWidgets : dashboardWidgets // ignore: cast_nullable_to_non_nullable
+@@ -653,6 +657,8 @@ as bool,autoRun: null == autoRun ? _self.autoRun : autoRun // ignore: cast_nulla
+ as bool,openLogs: null == openLogs ? _self.openLogs : openLogs // ignore: cast_nullable_to_non_nullable
+ as bool,closeConnections: null == closeConnections ? _self.closeConnections : closeConnections // ignore: cast_nullable_to_non_nullable
+ as bool,delayTestTimeout: null == delayTestTimeout ? _self.delayTestTimeout : delayTestTimeout // ignore: cast_nullable_to_non_nullable
++as int,tlsFragmentMode: null == tlsFragmentMode ? _self.tlsFragmentMode : tlsFragmentMode // ignore: cast_nullable_to_non_nullable
++as TlsFragmentMode,newConnectionInterval: null == newConnectionInterval ? _self.newConnectionInterval : newConnectionInterval // ignore: cast_nullable_to_non_nullable
+ as int,tabAnimation: null == tabAnimation ? _self.tabAnimation : tabAnimation // ignore: cast_nullable_to_non_nullable
+ as TabAnimation,floatingNavigationBar: null == floatingNavigationBar ? _self.floatingNavigationBar : floatingNavigationBar // ignore: cast_nullable_to_non_nullable
+ as bool,autoCheckUpdate: null == autoCheckUpdate ? _self.autoCheckUpdate : autoCheckUpdate // ignore: cast_nullable_to_non_nullable
+diff --git a/lib/models/generated/config.g.dart b/lib/models/generated/config.g.dart
+index dabedc00..bae253f4 100644
+--- a/lib/models/generated/config.g.dart
++++ b/lib/models/generated/config.g.dart
+@@ -31,6 +31,12 @@ _AppSettingProps _$AppSettingPropsFromJson(
+   closeConnections: json['closeConnections'] as bool? ?? true,
+   delayTestTimeout:
+       (json['delayTestTimeout'] as num?)?.toInt() ?? defaultDelayTestTimeout,
++  tlsFragmentMode:
++      $enumDecodeNullable(_$TlsFragmentModeEnumMap, json['tlsFragmentMode']) ??
++      TlsFragmentMode.off,
++  newConnectionInterval:
++      (json['newConnectionInterval'] as num?)?.toInt() ??
++      defaultNewConnectionInterval,
+   tabAnimation:
+       $enumDecodeNullable(
+         _$TabAnimationEnumMap,
+@@ -106,6 +112,8 @@ Map<String, dynamic> _$AppSettingPropsToJson(_AppSettingProps instance) =>
+       'openLogs': instance.openLogs,
+       'closeConnections': instance.closeConnections,
+       'delayTestTimeout': instance.delayTestTimeout,
++      'tlsFragmentMode': _$TlsFragmentModeEnumMap[instance.tlsFragmentMode]!,
++      'newConnectionInterval': instance.newConnectionInterval,
+       'tabAnimation': _$TabAnimationEnumMap[instance.tabAnimation]!,
+       'floatingNavigationBar': instance.floatingNavigationBar,
+       'autoCheckUpdate': instance.autoCheckUpdate,
+@@ -129,6 +137,12 @@ Map<String, dynamic> _$AppSettingPropsToJson(_AppSettingProps instance) =>
+       'tableColumnWidths': instance.tableColumnWidths,
+     };
+ 
++const _$TlsFragmentModeEnumMap = {
++  TlsFragmentMode.off: 'off',
++  TlsFragmentMode.block: 'block',
++  TlsFragmentMode.packets: 'packets',
++};
++
+ const _$TabAnimationEnumMap = {
+   TabAnimation.slide: 'slide',
+   TabAnimation.fade: 'fade',
+diff --git a/lib/models/generated/core.freezed.dart b/lib/models/generated/core.freezed.dart
+index 92d2fb8e..5f15bc37 100644
+--- a/lib/models/generated/core.freezed.dart
++++ b/lib/models/generated/core.freezed.dart
+@@ -340,7 +340,7 @@ $CoreOptionsCopyWith<$Res> get options {
+ /// @nodoc
+ mixin _$CoreOptions {
+ 
+-@JsonKey(name: 'test-url') String get testUrl;@JsonKey(name: 'skip-cert-verify') bool get skipCertVerify;@JsonKey(name: 'delay-test-timeout') int get delayTestTimeout;@JsonKey(name: 'mitm-capture') bool get mitmCapture;
++@JsonKey(name: 'test-url') String get testUrl;@JsonKey(name: 'skip-cert-verify') bool get skipCertVerify;@JsonKey(name: 'delay-test-timeout') int get delayTestTimeout;@JsonKey(name: 'mitm-capture') bool get mitmCapture;@JsonKey(name: 'tls-fragment-mode') TlsFragmentMode get tlsFragmentMode;@JsonKey(name: 'new-connection-interval') int get newConnectionInterval;
+ /// Create a copy of CoreOptions
+ /// with the given fields replaced by the non-null parameter values.
+ @JsonKey(includeFromJson: false, includeToJson: false)
+@@ -354,20 +354,20 @@ $CoreOptionsCopyWith<CoreOptions> get copyWith => _$CoreOptionsCopyWithImpl<Core
+ @override
+ bool operator ==(Object other) {
+   final _this = this as CoreOptions;
+-  return identical(this, other) || (other.runtimeType == runtimeType&&other is CoreOptions&&(identical(other.testUrl, _this.testUrl) || other.testUrl == _this.testUrl)&&(identical(other.skipCertVerify, _this.skipCertVerify) || other.skipCertVerify == _this.skipCertVerify)&&(identical(other.delayTestTimeout, _this.delayTestTimeout) || other.delayTestTimeout == _this.delayTestTimeout)&&(identical(other.mitmCapture, _this.mitmCapture) || other.mitmCapture == _this.mitmCapture));
++  return identical(this, other) || (other.runtimeType == runtimeType&&other is CoreOptions&&(identical(other.testUrl, _this.testUrl) || other.testUrl == _this.testUrl)&&(identical(other.skipCertVerify, _this.skipCertVerify) || other.skipCertVerify == _this.skipCertVerify)&&(identical(other.delayTestTimeout, _this.delayTestTimeout) || other.delayTestTimeout == _this.delayTestTimeout)&&(identical(other.mitmCapture, _this.mitmCapture) || other.mitmCapture == _this.mitmCapture)&&(identical(other.tlsFragmentMode, _this.tlsFragmentMode) || other.tlsFragmentMode == _this.tlsFragmentMode)&&(identical(other.newConnectionInterval, _this.newConnectionInterval) || other.newConnectionInterval == _this.newConnectionInterval));
+ }
+ 
+ @JsonKey(includeFromJson: false, includeToJson: false)
+ @override
+ int get hashCode {
+   final _this = this as CoreOptions;
+-  return Object.hash(runtimeType,_this.testUrl,_this.skipCertVerify,_this.delayTestTimeout,_this.mitmCapture);
++  return Object.hash(runtimeType,_this.testUrl,_this.skipCertVerify,_this.delayTestTimeout,_this.mitmCapture,_this.tlsFragmentMode,_this.newConnectionInterval);
+ }
+ 
+ @override
+ String toString() {
+   final _this = this as CoreOptions;
+-  return 'CoreOptions(testUrl: ${_this.testUrl}, skipCertVerify: ${_this.skipCertVerify}, delayTestTimeout: ${_this.delayTestTimeout}, mitmCapture: ${_this.mitmCapture})';
++  return 'CoreOptions(testUrl: ${_this.testUrl}, skipCertVerify: ${_this.skipCertVerify}, delayTestTimeout: ${_this.delayTestTimeout}, mitmCapture: ${_this.mitmCapture}, tlsFragmentMode: ${_this.tlsFragmentMode}, newConnectionInterval: ${_this.newConnectionInterval})';
+ }
+ 
+ 
+@@ -378,7 +378,7 @@ abstract mixin class $CoreOptionsCopyWith<$Res>  {
+   factory $CoreOptionsCopyWith(CoreOptions value, $Res Function(CoreOptions) _then) = _$CoreOptionsCopyWithImpl;
+ @useResult
+ $Res call({
+-@JsonKey(name: 'test-url') String testUrl,@JsonKey(name: 'skip-cert-verify') bool skipCertVerify,@JsonKey(name: 'delay-test-timeout') int delayTestTimeout,@JsonKey(name: 'mitm-capture') bool mitmCapture
++@JsonKey(name: 'test-url') String testUrl,@JsonKey(name: 'skip-cert-verify') bool skipCertVerify,@JsonKey(name: 'delay-test-timeout') int delayTestTimeout,@JsonKey(name: 'mitm-capture') bool mitmCapture,@JsonKey(name: 'tls-fragment-mode') TlsFragmentMode tlsFragmentMode,@JsonKey(name: 'new-connection-interval') int newConnectionInterval
+ });
+ 
+ 
+@@ -395,13 +395,15 @@ class _$CoreOptionsCopyWithImpl<$Res>
+ 
+ /// Create a copy of CoreOptions
+ /// with the given fields replaced by the non-null parameter values.
+-@pragma('vm:prefer-inline') @override $Res call({Object? testUrl = null,Object? skipCertVerify = null,Object? delayTestTimeout = null,Object? mitmCapture = null,}) {
++@pragma('vm:prefer-inline') @override $Res call({Object? testUrl = null,Object? skipCertVerify = null,Object? delayTestTimeout = null,Object? mitmCapture = null,Object? tlsFragmentMode = null,Object? newConnectionInterval = null,}) {
+   return _then(CoreOptions(
+ testUrl: null == testUrl ? _self.testUrl : testUrl // ignore: cast_nullable_to_non_nullable
+ as String,skipCertVerify: null == skipCertVerify ? _self.skipCertVerify : skipCertVerify // ignore: cast_nullable_to_non_nullable
+ as bool,delayTestTimeout: null == delayTestTimeout ? _self.delayTestTimeout : delayTestTimeout // ignore: cast_nullable_to_non_nullable
+ as int,mitmCapture: null == mitmCapture ? _self.mitmCapture : mitmCapture // ignore: cast_nullable_to_non_nullable
+-as bool,
++as bool,tlsFragmentMode: null == tlsFragmentMode ? _self.tlsFragmentMode : tlsFragmentMode // ignore: cast_nullable_to_non_nullable
++as TlsFragmentMode,newConnectionInterval: null == newConnectionInterval ? _self.newConnectionInterval : newConnectionInterval // ignore: cast_nullable_to_non_nullable
++as int,
+   ));
+ }
+ 
+@@ -486,10 +488,10 @@ return $default(_that);case _:
+ /// }
+ /// ```
+ 
+-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function(@JsonKey(name: 'test-url')  String testUrl, @JsonKey(name: 'skip-cert-verify')  bool skipCertVerify, @JsonKey(name: 'delay-test-timeout')  int delayTestTimeout, @JsonKey(name: 'mitm-capture')  bool mitmCapture)?  $default,{required TResult orElse(),}) {final _that = this;
++@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function(@JsonKey(name: 'test-url')  String testUrl, @JsonKey(name: 'skip-cert-verify')  bool skipCertVerify, @JsonKey(name: 'delay-test-timeout')  int delayTestTimeout, @JsonKey(name: 'mitm-capture')  bool mitmCapture, @JsonKey(name: 'tls-fragment-mode')  TlsFragmentMode tlsFragmentMode, @JsonKey(name: 'new-connection-interval')  int newConnectionInterval)?  $default,{required TResult orElse(),}) {final _that = this;
+ switch (_that) {
+ case _CoreOptions() when $default != null:
+-return $default(_that.testUrl,_that.skipCertVerify,_that.delayTestTimeout,_that.mitmCapture);case _:
++return $default(_that.testUrl,_that.skipCertVerify,_that.delayTestTimeout,_that.mitmCapture,_that.tlsFragmentMode,_that.newConnectionInterval);case _:
+   return orElse();
+ 
+ }
+@@ -507,10 +509,10 @@ return $default(_that.testUrl,_that.skipCertVerify,_that.delayTestTimeout,_that.
+ /// }
+ /// ```
+ 
+-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function(@JsonKey(name: 'test-url')  String testUrl, @JsonKey(name: 'skip-cert-verify')  bool skipCertVerify, @JsonKey(name: 'delay-test-timeout')  int delayTestTimeout, @JsonKey(name: 'mitm-capture')  bool mitmCapture)  $default,) {final _that = this;
++@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function(@JsonKey(name: 'test-url')  String testUrl, @JsonKey(name: 'skip-cert-verify')  bool skipCertVerify, @JsonKey(name: 'delay-test-timeout')  int delayTestTimeout, @JsonKey(name: 'mitm-capture')  bool mitmCapture, @JsonKey(name: 'tls-fragment-mode')  TlsFragmentMode tlsFragmentMode, @JsonKey(name: 'new-connection-interval')  int newConnectionInterval)  $default,) {final _that = this;
+ switch (_that) {
+ case _CoreOptions():
+-return $default(_that.testUrl,_that.skipCertVerify,_that.delayTestTimeout,_that.mitmCapture);case _:
++return $default(_that.testUrl,_that.skipCertVerify,_that.delayTestTimeout,_that.mitmCapture,_that.tlsFragmentMode,_that.newConnectionInterval);case _:
+   throw StateError('Unexpected subclass');
+ 
+ }
+@@ -527,10 +529,10 @@ return $default(_that.testUrl,_that.skipCertVerify,_that.delayTestTimeout,_that.
+ /// }
+ /// ```
+ 
+-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function(@JsonKey(name: 'test-url')  String testUrl, @JsonKey(name: 'skip-cert-verify')  bool skipCertVerify, @JsonKey(name: 'delay-test-timeout')  int delayTestTimeout, @JsonKey(name: 'mitm-capture')  bool mitmCapture)?  $default,) {final _that = this;
++@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function(@JsonKey(name: 'test-url')  String testUrl, @JsonKey(name: 'skip-cert-verify')  bool skipCertVerify, @JsonKey(name: 'delay-test-timeout')  int delayTestTimeout, @JsonKey(name: 'mitm-capture')  bool mitmCapture, @JsonKey(name: 'tls-fragment-mode')  TlsFragmentMode tlsFragmentMode, @JsonKey(name: 'new-connection-interval')  int newConnectionInterval)?  $default,) {final _that = this;
+ switch (_that) {
+ case _CoreOptions() when $default != null:
+-return $default(_that.testUrl,_that.skipCertVerify,_that.delayTestTimeout,_that.mitmCapture);case _:
++return $default(_that.testUrl,_that.skipCertVerify,_that.delayTestTimeout,_that.mitmCapture,_that.tlsFragmentMode,_that.newConnectionInterval);case _:
+   return null;
+ 
+ }
+@@ -542,13 +544,15 @@ return $default(_that.testUrl,_that.skipCertVerify,_that.delayTestTimeout,_that.
+ @JsonSerializable()
+ 
+ class _CoreOptions implements CoreOptions {
+-  const _CoreOptions({@JsonKey(name: 'test-url') required this.testUrl, @JsonKey(name: 'skip-cert-verify') this.skipCertVerify = false, @JsonKey(name: 'delay-test-timeout') this.delayTestTimeout = defaultDelayTestTimeout, @JsonKey(name: 'mitm-capture') this.mitmCapture = false});
++  const _CoreOptions({@JsonKey(name: 'test-url') required this.testUrl, @JsonKey(name: 'skip-cert-verify') this.skipCertVerify = false, @JsonKey(name: 'delay-test-timeout') this.delayTestTimeout = defaultDelayTestTimeout, @JsonKey(name: 'mitm-capture') this.mitmCapture = false, @JsonKey(name: 'tls-fragment-mode') this.tlsFragmentMode = TlsFragmentMode.off, @JsonKey(name: 'new-connection-interval') this.newConnectionInterval = defaultNewConnectionInterval});
+   factory _CoreOptions.fromJson(Map<String, dynamic> json) => _$CoreOptionsFromJson(json);
+ 
+ @override@JsonKey(name: 'test-url') final  String testUrl;
+ @override@JsonKey(name: 'skip-cert-verify') final  bool skipCertVerify;
+ @override@JsonKey(name: 'delay-test-timeout') final  int delayTestTimeout;
+ @override@JsonKey(name: 'mitm-capture') final  bool mitmCapture;
++@override@JsonKey(name: 'tls-fragment-mode') final  TlsFragmentMode tlsFragmentMode;
++@override@JsonKey(name: 'new-connection-interval') final  int newConnectionInterval;
+ 
+ /// Create a copy of CoreOptions
+ /// with the given fields replaced by the non-null parameter values.
+@@ -563,18 +567,18 @@ Map<String, dynamic> toJson() {
+ 
+ @override
+ bool operator ==(Object other) {
+-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _CoreOptions&&(identical(other.testUrl, testUrl) || other.testUrl == testUrl)&&(identical(other.skipCertVerify, skipCertVerify) || other.skipCertVerify == skipCertVerify)&&(identical(other.delayTestTimeout, delayTestTimeout) || other.delayTestTimeout == delayTestTimeout)&&(identical(other.mitmCapture, mitmCapture) || other.mitmCapture == mitmCapture));
++    return identical(this, other) || (other.runtimeType == runtimeType&&other is _CoreOptions&&(identical(other.testUrl, testUrl) || other.testUrl == testUrl)&&(identical(other.skipCertVerify, skipCertVerify) || other.skipCertVerify == skipCertVerify)&&(identical(other.delayTestTimeout, delayTestTimeout) || other.delayTestTimeout == delayTestTimeout)&&(identical(other.mitmCapture, mitmCapture) || other.mitmCapture == mitmCapture)&&(identical(other.tlsFragmentMode, tlsFragmentMode) || other.tlsFragmentMode == tlsFragmentMode)&&(identical(other.newConnectionInterval, newConnectionInterval) || other.newConnectionInterval == newConnectionInterval));
+ }
+ 
+ @JsonKey(includeFromJson: false, includeToJson: false)
+ @override
+ int get hashCode {
+-    return Object.hash(runtimeType,testUrl,skipCertVerify,delayTestTimeout,mitmCapture);
++    return Object.hash(runtimeType,testUrl,skipCertVerify,delayTestTimeout,mitmCapture,tlsFragmentMode,newConnectionInterval);
+ }
+ 
+ @override
+ String toString() {
+-    return 'CoreOptions(testUrl: $testUrl, skipCertVerify: $skipCertVerify, delayTestTimeout: $delayTestTimeout, mitmCapture: $mitmCapture)';
++    return 'CoreOptions(testUrl: $testUrl, skipCertVerify: $skipCertVerify, delayTestTimeout: $delayTestTimeout, mitmCapture: $mitmCapture, tlsFragmentMode: $tlsFragmentMode, newConnectionInterval: $newConnectionInterval)';
+ }
+ 
+ 
+@@ -585,7 +589,7 @@ abstract mixin class _$CoreOptionsCopyWith<$Res> implements $CoreOptionsCopyWith
+   factory _$CoreOptionsCopyWith(_CoreOptions value, $Res Function(_CoreOptions) _then) = __$CoreOptionsCopyWithImpl;
+ @override @useResult
+ $Res call({
+-@JsonKey(name: 'test-url') String testUrl,@JsonKey(name: 'skip-cert-verify') bool skipCertVerify,@JsonKey(name: 'delay-test-timeout') int delayTestTimeout,@JsonKey(name: 'mitm-capture') bool mitmCapture
++@JsonKey(name: 'test-url') String testUrl,@JsonKey(name: 'skip-cert-verify') bool skipCertVerify,@JsonKey(name: 'delay-test-timeout') int delayTestTimeout,@JsonKey(name: 'mitm-capture') bool mitmCapture,@JsonKey(name: 'tls-fragment-mode') TlsFragmentMode tlsFragmentMode,@JsonKey(name: 'new-connection-interval') int newConnectionInterval
+ });
+ 
+ 
+@@ -602,13 +606,15 @@ class __$CoreOptionsCopyWithImpl<$Res>
+ 
+ /// Create a copy of CoreOptions
+ /// with the given fields replaced by the non-null parameter values.
+-@override @pragma('vm:prefer-inline') $Res call({Object? testUrl = null,Object? skipCertVerify = null,Object? delayTestTimeout = null,Object? mitmCapture = null,}) {
++@override @pragma('vm:prefer-inline') $Res call({Object? testUrl = null,Object? skipCertVerify = null,Object? delayTestTimeout = null,Object? mitmCapture = null,Object? tlsFragmentMode = null,Object? newConnectionInterval = null,}) {
+   return _then(_CoreOptions(
+ testUrl: null == testUrl ? _self.testUrl : testUrl // ignore: cast_nullable_to_non_nullable
+ as String,skipCertVerify: null == skipCertVerify ? _self.skipCertVerify : skipCertVerify // ignore: cast_nullable_to_non_nullable
+ as bool,delayTestTimeout: null == delayTestTimeout ? _self.delayTestTimeout : delayTestTimeout // ignore: cast_nullable_to_non_nullable
+ as int,mitmCapture: null == mitmCapture ? _self.mitmCapture : mitmCapture // ignore: cast_nullable_to_non_nullable
+-as bool,
++as bool,tlsFragmentMode: null == tlsFragmentMode ? _self.tlsFragmentMode : tlsFragmentMode // ignore: cast_nullable_to_non_nullable
++as TlsFragmentMode,newConnectionInterval: null == newConnectionInterval ? _self.newConnectionInterval : newConnectionInterval // ignore: cast_nullable_to_non_nullable
++as int,
+   ));
+ }
+ 
+diff --git a/lib/models/generated/core.g.dart b/lib/models/generated/core.g.dart
+index 106897d8..0f5f31b8 100644
+--- a/lib/models/generated/core.g.dart
++++ b/lib/models/generated/core.g.dart
+@@ -27,6 +27,15 @@ _CoreOptions _$CoreOptionsFromJson(Map<String, dynamic> json) => _CoreOptions(
+   delayTestTimeout:
+       (json['delay-test-timeout'] as num?)?.toInt() ?? defaultDelayTestTimeout,
+   mitmCapture: json['mitm-capture'] as bool? ?? false,
++  tlsFragmentMode:
++      $enumDecodeNullable(
++        _$TlsFragmentModeEnumMap,
++        json['tls-fragment-mode'],
++      ) ??
++      TlsFragmentMode.off,
++  newConnectionInterval:
++      (json['new-connection-interval'] as num?)?.toInt() ??
++      defaultNewConnectionInterval,
+ );
+ 
+ Map<String, dynamic> _$CoreOptionsToJson(_CoreOptions instance) =>
+@@ -35,8 +44,16 @@ Map<String, dynamic> _$CoreOptionsToJson(_CoreOptions instance) =>
+       'skip-cert-verify': instance.skipCertVerify,
+       'delay-test-timeout': instance.delayTestTimeout,
+       'mitm-capture': instance.mitmCapture,
++      'tls-fragment-mode': _$TlsFragmentModeEnumMap[instance.tlsFragmentMode]!,
++      'new-connection-interval': instance.newConnectionInterval,
+     };
+ 
++const _$TlsFragmentModeEnumMap = {
++  TlsFragmentMode.off: 'off',
++  TlsFragmentMode.block: 'block',
++  TlsFragmentMode.packets: 'packets',
++};
++
+ _SetupBase _$SetupBaseFromJson(Map<String, dynamic> json) => _SetupBase(
+   path: json['path'] as String,
+   overlay: json['overlay'] as String,
+diff --git a/lib/providers/generated/action.g.dart b/lib/providers/generated/action.g.dart
+index 8e5d7354..557ab543 100644
+--- a/lib/providers/generated/action.g.dart
++++ b/lib/providers/generated/action.g.dart
+@@ -40,7 +40,7 @@ final class CommonActionProvider extends $NotifierProvider<CommonAction, void> {
+   }
+ }
+ 
+-String _$commonActionHash() => r'9b8a6a87a040b13983c2ca40d24145cbc7ad44dc';
++String _$commonActionHash() => r'f921357830d79628c763059037e78e1e0a3b11a3';
+ 
+ abstract class _$CommonAction extends $Notifier<void> {
+   void build();
+@@ -91,7 +91,7 @@ final class SetupActionProvider extends $NotifierProvider<SetupAction, void> {
+   }
+ }
+ 
+-String _$setupActionHash() => r'67c667b7b146d0cf98da50f0b0b77d75d5f5c2f2';
++String _$setupActionHash() => r'b9928adf53b7709a214e194a7339fb60bc4b89cb';
+ 
+ abstract class _$SetupAction extends $Notifier<void> {
+   void build();
+diff --git a/lib/providers/generated/state.g.dart b/lib/providers/generated/state.g.dart
+index 4dad6a10..2818708d 100644
+--- a/lib/providers/generated/state.g.dart
++++ b/lib/providers/generated/state.g.dart
+@@ -89,7 +89,7 @@ final class CoreOptionsProvider
+   }
+ }
+ 
+-String _$coreOptionsHash() => r'eda5c10501a808d6b6cc575e0841155d88dfc2ba';
++String _$coreOptionsHash() => r'a5f8a5eab85b918682a61fc9618835988ef1d6db';
+ 
+ @ProviderFor(setupPatch)
+ final setupPatchProvider = SetupPatchProvider._();
+diff --git a/lib/providers/state/system.dart b/lib/providers/state/system.dart
+index f337056e..4fbc607d 100644
+--- a/lib/providers/state/system.dart
++++ b/lib/providers/state/system.dart
+@@ -23,11 +23,18 @@ CoreOptions coreOptions(Ref ref) {
+       (state) => (testUrl: state.testUrl, mitmCapture: state.mitm.capture),
+     ),
+   );
+-  final (:checkCertificate, :delayTestTimeout) = ref.watch(
++  final (
++    :checkCertificate,
++    :delayTestTimeout,
++    :tlsFragmentMode,
++    :newConnectionInterval,
++  ) = ref.watch(
+     appSettingProvider.select(
+       (state) => (
+         checkCertificate: state.checkCertificate,
+         delayTestTimeout: state.delayTestTimeout,
++        tlsFragmentMode: state.tlsFragmentMode,
++        newConnectionInterval: state.newConnectionInterval,
+       ),
+     ),
+   );
+@@ -36,6 +43,8 @@ CoreOptions coreOptions(Ref ref) {
+     skipCertVerify: !checkCertificate,
+     delayTestTimeout: delayTestTimeout,
+     mitmCapture: rsFeature && mitmCapture,
++    tlsFragmentMode: tlsFragmentMode,
++    newConnectionInterval: newConnectionInterval,
+   );
+ }
+ 
+diff --git a/lib/views/config/general.dart b/lib/views/config/general.dart
+index 6ad6362d..bfdcff52 100644
+--- a/lib/views/config/general.dart
++++ b/lib/views/config/general.dart
+@@ -50,6 +50,49 @@ class DelayTestTimeoutItem extends ConsumerWidget {
+   }
+ }
+ 
++class TlsFragmentModeItem extends ConsumerWidget {
++  const TlsFragmentModeItem({super.key});
++
++  @override
++  Widget build(BuildContext context, ref) {
++    final appLocalizations = context.appLocalizations;
++    return ConfigOptionsItem<TlsFragmentMode>(
++      title: (l) => l.tlsFragmentMode,
++      subtitle: (l) => l.tlsFragmentModeDesc,
++      options: TlsFragmentMode.values,
++      textBuilder: (mode) => switch (mode) {
++        TlsFragmentMode.off => appLocalizations.tlsFragmentOff,
++        TlsFragmentMode.block => appLocalizations.tlsFragmentBlock,
++        TlsFragmentMode.packets => appLocalizations.tlsFragmentPackets,
++      },
++      selector: appSettingProvider.select((state) => state.tlsFragmentMode),
++      onChanged: (ref, value) => ref
++          .read(appSettingProvider.notifier)
++          .update((state) => state.copyWith(tlsFragmentMode: value)),
++    );
++  }
++}
++
++class NewConnectionIntervalItem extends ConsumerWidget {
++  const NewConnectionIntervalItem({super.key});
++
++  @override
++  Widget build(BuildContext context, ref) {
++    return ConfigOptionsItem<int>(
++      title: (l) => l.newConnectionInterval,
++      subtitle: (l) => l.newConnectionIntervalDesc,
++      options: newConnectionIntervalOptions,
++      textBuilder: (value) => '$value ms',
++      selector: appSettingProvider.select(
++        (state) => state.newConnectionInterval,
++      ),
++      onChanged: (ref, value) => ref
++          .read(appSettingProvider.notifier)
++          .update((state) => state.copyWith(newConnectionInterval: value)),
++    );
++  }
++}
++
+ class PortItem extends ConsumerWidget {
+   const PortItem({super.key});
+ 
+@@ -313,6 +356,8 @@ class GeneralView extends ConsumerWidget {
+   List<Widget> _connectionItems() {
+     return [
+       const DelayTestTimeoutItem(),
++      const TlsFragmentModeItem(),
++      const NewConnectionIntervalItem(),
+       _clashToggle(
+         title: (l) => l.alwaysFindProcess,
+         select: (state) => state.findProcessMode == FindProcessMode.always,
+diff --git a/test/common/app_localizations_test.dart b/test/common/app_localizations_test.dart
+index 02a1882c..04c0af5d 100644
+--- a/test/common/app_localizations_test.dart
++++ b/test/common/app_localizations_test.dart
+@@ -265,4 +265,11 @@ void main() {
+       );
+     });
+   });
++
++  test('a failed delay test names why it failed', () {
++    expect(delayFailureText(-1, appLocalizations), 'Timeout');
++    expect(delayFailureText(-2, appLocalizations), 'Failed');
++    expect(delayFailureText(-3, appLocalizations), 'No reply');
++    expect(delayFailureText(-1032, appLocalizations), 'Paused 32s');
++  });
+ }
+diff --git a/test/models/config_test.dart b/test/models/config_test.dart
+index 3b94ddf4..3a52f7de 100644
+--- a/test/models/config_test.dart
++++ b/test/models/config_test.dart
+@@ -125,6 +125,8 @@ void main() {
+         'skip-cert-verify': true,
+         'delay-test-timeout': 5000,
+         'mitm-capture': true,
++        'tls-fragment-mode': 'off',
++        'new-connection-interval': 300,
+       });
+       expect(json, isNot(contains('mitm')));
+     });
+diff --git a/test/models/core_test.dart b/test/models/core_test.dart
+index e8bfb58d..a39c1554 100644
+--- a/test/models/core_test.dart
++++ b/test/models/core_test.dart
+@@ -30,6 +30,8 @@ void main() {
+         'skip-cert-verify': false,
+         'delay-test-timeout': defaultDelayTestTimeout,
+         'mitm-capture': false,
++        'tls-fragment-mode': 'off',
++        'new-connection-interval': defaultNewConnectionInterval,
+       });
+     });
+   });
+diff --git a/test/views/general_config_test.dart b/test/views/general_config_test.dart
+index 31723cd8..510032b4 100644
+--- a/test/views/general_config_test.dart
++++ b/test/views/general_config_test.dart
+@@ -4,6 +4,7 @@ import 'package:fl_clash/models/models.dart';
+ import 'package:fl_clash/providers/app.dart';
+ import 'package:fl_clash/providers/config.dart';
+ import 'package:fl_clash/providers/database.dart';
++import 'package:fl_clash/providers/state.dart';
+ import 'package:fl_clash/state.dart';
+ import 'package:fl_clash/views/config/general.dart';
+ import 'package:flutter/widgets.dart';
+@@ -61,6 +62,28 @@ void main() {
+     expect(find.text(l.updateChannel), findsNothing);
+   });
+ 
++  testWidgets('the TLS hello splitting mode reaches the Core options', (
++    tester,
++  ) async {
++    await pumpGeneralView(tester);
++    final l = currentAppLocalizations;
++    expect(find.text(l.tlsFragmentOff), findsOneWidget);
++
++    await tester.tap(find.text(l.tlsFragmentMode));
++    await tester.pumpAndSettle();
++    await tester.tap(find.text(l.tlsFragmentBlock).last);
++    await tester.pumpAndSettle();
++
++    expect(
++      container.read(appSettingProvider).tlsFragmentMode,
++      TlsFragmentMode.block,
++    );
++    expect(
++      container.read(coreOptionsProvider).tlsFragmentMode,
++      TlsFragmentMode.block,
++    );
++  });
++
+   testWidgets('lists no override until one is added', (tester) async {
+     await pumpGeneralView(tester);
+     final l = currentAppLocalizations;
+-- 
+2.55.0
+

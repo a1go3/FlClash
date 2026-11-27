@@ -1,0 +1,67 @@
+From 172d9632709669aff84dacfdd530d2cec67996f1 Mon Sep 17 00:00:00 2001
+From: a1go3 <116062404+a1go3@users.noreply.github.com>
+Date: Fri, 27 Nov 2026 21:31:57 +0300
+Subject: [PATCH] feat(dns): resolve through Google and Yandex by default
+
+A profile without a DNS section resolved through doh.pub and AliDNS, and mihomo bootstrapped those through Chinese resolvers, so the first visit to a site from Russia waited about 0.8 s instead of 0.2 s. The baseline now uses dns.google and Yandex DoH, bootstrapped through 77.88.8.8 and 8.8.8.8. A profile's own DNS section and the user's overrides are unchanged.
+
+Changelog: Profiles without their own DNS settings resolve through Google and Yandex instead of Chinese servers
+---
+ lib/models/clash_config.dart            | 10 +++++++++-
+ test/common/task_dns_override_test.dart |  1 +
+ test/models/dns_override_test.dart      |  1 +
+ 3 files changed, 11 insertions(+), 1 deletion(-)
+
+diff --git a/lib/models/clash_config.dart b/lib/models/clash_config.dart
+index 2b7a6fc1..4d0ad269 100644
+--- a/lib/models/clash_config.dart
++++ b/lib/models/clash_config.dart
+@@ -23,12 +23,20 @@ const defaultMitm = Mitm();
+ const baselineDnsOverrideKeys = {
+   DnsOverrideKey.enable,
+   DnsOverrideKey.enhancedMode,
++  DnsOverrideKey.defaultNameserver,
+   DnsOverrideKey.nameserver,
+ };
++
++/// The default nameservers only resolve the DoH hosts; mihomo's own defaults
++/// for them are Chinese resolvers, slow from where this fork is used.
+ const baselineDns = Dns(
+   enable: true,
+   enhancedMode: DnsMode.fakeIp,
+-  nameserver: ['https://doh.pub/dns-query', 'https://dns.alidns.com/dns-query'],
++  defaultNameserver: ['77.88.8.8', '8.8.8.8'],
++  nameserver: [
++    'https://dns.google/dns-query',
++    'https://common.dot.dns.yandex.net/dns-query',
++  ],
+ );
+ const defaultGeoXUrl = {
+   GeoResource.MMDB:
+diff --git a/test/common/task_dns_override_test.dart b/test/common/task_dns_override_test.dart
+index 1003ab2a..056fc33b 100644
+--- a/test/common/task_dns_override_test.dart
++++ b/test/common/task_dns_override_test.dart
+@@ -82,6 +82,7 @@ void main() {
+       expect(dns, {
+         'enable': true,
+         'enhanced-mode': 'fake-ip',
++        'default-nameserver': ['77.88.8.8', '8.8.8.8'],
+         'nameserver': ['1.1.1.1'],
+         'ipv6': true,
+         'fallback-filter': {'geoip': true},
+diff --git a/test/models/dns_override_test.dart b/test/models/dns_override_test.dart
+index 785bf7de..5e27d6e2 100644
+--- a/test/models/dns_override_test.dart
++++ b/test/models/dns_override_test.dart
+@@ -189,6 +189,7 @@ void main() {
+       expect(baselineDns.overrideJson(baselineDnsOverrideKeys), {
+         'enable': true,
+         'enhanced-mode': 'fake-ip',
++        'default-nameserver': baselineDns.defaultNameserver,
+         'nameserver': baselineDns.nameserver,
+       });
+     });
+-- 
+2.55.0
+

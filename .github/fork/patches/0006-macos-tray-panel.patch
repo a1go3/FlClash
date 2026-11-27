@@ -1,0 +1,230 @@
+From 9ecf5cc8091979a997fd048dd06d4497cd538b80 Mon Sep 17 00:00:00 2001
+From: a1go3 <116062404+a1go3@users.noreply.github.com>
+Date: Fri, 27 Nov 2026 21:46:44 +0300
+Subject: [PATCH] feat(tray): open the window below the macOS menu bar icon on
+ a left click
+
+A left click on the status item now hangs the main window below the icon, like a menu bar popover, and the app hides it again when it deactivates; a right or Control-click opens the tray menu as before. The window keeps its size, opens on the active Space without adding a Dock icon, and returns to its previous place on the next regular show. The click is handled in rust_api, so the Dart bridge is unchanged.
+
+Changelog: macOS: clicking the menu bar icon opens the main window below it; right-click opens the menu
+---
+ .agents/architecture.md                       |  4 +-
+ .../rust_api/rust/src/tray/macos/status.rs    | 25 +++--
+ plugins/rust_api/rust/src/window/macos/mod.rs | 96 ++++++++++++++++++-
+ 3 files changed, 112 insertions(+), 13 deletions(-)
+
+diff --git a/.agents/architecture.md b/.agents/architecture.md
+index 1e13b88a..c03bc823 100644
+--- a/.agents/architecture.md
++++ b/.agents/architecture.md
+@@ -2086,7 +2086,9 @@ UTF-8 bytes rather than a `String` so that decoding them stays off the UI isolat
+   with ids assigned in pre-order, suppresses an unchanged payload and turns `TraySignal`s back into item callbacks.
+   The calls are synchronous bridge calls, since the UI isolate runs on the platform thread. macOS builds an
+   `NSStatusItem` with self-drawn title and menu rows through `objc2`, and starts menu tracking from a main run-loop
+-  block rather than inside the call, because tracking runs a nested event loop. Windows owns the icon from a hidden
++  block rather than inside the call, because tracking runs a nested event loop. A left click there calls
++  `window::toggle_attached` with the item's frame, which hangs the main window below the icon without touching the
++  Dock policy and hides it when the app deactivates; a right or Control click opens the menu. Windows owns the icon from a hidden
+   top-level window on a `tray` thread, which gets `TaskbarCreated`, resume broadcasts and its retry timer there and
+   runs `TrackPopupMenu`; `show` and `hide` call `Shell_NotifyIconW` on the caller's thread so that a hide before
+   `exit` has landed. Linux exports a StatusNotifierItem and its dbusmenu over D-Bus with `ksni`, on a `tray` thread
+diff --git a/plugins/rust_api/rust/src/tray/macos/status.rs b/plugins/rust_api/rust/src/tray/macos/status.rs
+index 014e993d..907f67fc 100644
+--- a/plugins/rust_api/rust/src/tray/macos/status.rs
++++ b/plugins/rust_api/rust/src/tray/macos/status.rs
+@@ -7,11 +7,11 @@ use objc2::{
+ };
+ use objc2_app_kit::{
+     NSAttributedStringNSExtendedStringDrawing, NSAttributedStringNSStringDrawing, NSBitmapImageRep,
+-    NSColor, NSEvent, NSFont, NSFontAttributeName, NSForegroundColorAttributeName, NSImage,
+-    NSImageScaling, NSImageView, NSLayoutConstraint, NSLayoutConstraintOrientation,
+-    NSLayoutPriorityRequired, NSResponder, NSStackView, NSStackViewDistribution, NSStatusBar,
+-    NSStatusBarButton, NSStatusItem, NSStringDrawingOptions, NSUserInterfaceLayoutOrientation,
+-    NSVariableStatusItemLength, NSView, NSViewNoIntrinsicMetric,
++    NSColor, NSEvent, NSEventModifierFlags, NSFont, NSFontAttributeName,
++    NSForegroundColorAttributeName, NSImage, NSImageScaling, NSImageView, NSLayoutConstraint,
++    NSLayoutConstraintOrientation, NSLayoutPriorityRequired, NSResponder, NSStackView,
++    NSStackViewDistribution, NSStatusBar, NSStatusBarButton, NSStatusItem, NSStringDrawingOptions,
++    NSUserInterfaceLayoutOrientation, NSVariableStatusItemLength, NSView, NSViewNoIntrinsicMetric,
+ };
+ use objc2_foundation::{
+     NSArray, NSAttributedString, NSAttributedStringKey, NSData, NSDictionary, NSObject, NSPoint,
+@@ -127,8 +127,19 @@ define_class!(
+ 
+     impl ContentView {
+         #[unsafe(method(mouseDown:))]
+-        fn mouse_down(&self, _event: &NSEvent) {
+-            emit(TraySignalKind::MenuRequested, 0);
++        fn mouse_down(&self, event: &NSEvent) {
++            if event.modifierFlags().contains(NSEventModifierFlags::Control) {
++                emit(TraySignalKind::MenuRequested, 0);
++                return;
++            }
++            // A left click hangs the window below the icon; before the window
++            // is set up, Dart shows it as an activation.
++            let attached = self
++                .window()
++                .is_some_and(|window| crate::window::toggle_attached(window.frame()).is_ok());
++            if !attached {
++                emit(TraySignalKind::IconActivated, 0);
++            }
+         }
+ 
+         #[unsafe(method(rightMouseDown:))]
+diff --git a/plugins/rust_api/rust/src/window/macos/mod.rs b/plugins/rust_api/rust/src/window/macos/mod.rs
+index bf48761e..a65eb1fc 100644
+--- a/plugins/rust_api/rust/src/window/macos/mod.rs
++++ b/plugins/rust_api/rust/src/window/macos/mod.rs
+@@ -109,7 +109,14 @@ define_class!(
+         #[unsafe(method(applicationActivityChanged:))]
+         fn application_activity_changed(&self, notification: &NSNotification) {
+             let active = &*notification.name() == unsafe { NSApplicationWillBecomeActiveNotification };
+-            STATE.with(|state| state.active.set(active));
++            STATE.with(|state| {
++                state.active.set(active);
++                // App deactivation rather than resignKey, so the app's own
++                // open and save panels do not dismiss the attached window.
++                if !active && state.attached_origin.get().is_some() {
++                    state.order_out();
++                }
++            });
+             DispatchQueue::main().exec_async(|| {
+                 STATE.with(|state| {
+                     if state.window().is_some_and(|window| !window.isVisible()) {
+@@ -198,6 +205,7 @@ struct State {
+     was_zoomed: Cell<bool>,
+     normal_frame: Cell<Option<NSRect>>,
+     space_behavior: Cell<Option<NSWindowCollectionBehavior>>,
++    attached_origin: Cell<Option<NSPoint>>,
+     show_pending: Cell<bool>,
+     active: Cell<bool>,
+     reported_hidden: Cell<bool>,
+@@ -221,6 +229,7 @@ thread_local! {
+             was_zoomed: Cell::new(false),
+             normal_frame: Cell::new(None),
+             space_behavior: Cell::new(None),
++            attached_origin: Cell::new(None),
+             show_pending: Cell::new(false),
+             active: Cell::new(false),
+             reported_hidden: Cell::new(false),
+@@ -280,6 +289,13 @@ impl State {
+         app.activateIgnoringOtherApps(true);
+     }
+ 
++    fn order_out(&self) {
++        let Some(window) = self.window() else { return };
++        self.show_pending.set(false);
++        self.restore_space_behavior();
++        window.orderOut(None);
++    }
++
+     fn finish_show(&self) {
+         if self.show_pending.replace(false) {
+             if let Some(window) = self.window() {
+@@ -573,6 +589,9 @@ pub fn ensure_initialized() -> Result<(), String> {
+ pub fn show() -> Result<(), String> {
+     on_main(|state, mtm| {
+         let window = state.require_window()?;
++        if let Some(origin) = state.attached_origin.take() {
++            window.setFrameOrigin(origin);
++        }
+         if window.isVisible() {
+             window.makeKeyAndOrderFront(None);
+             #[allow(deprecated)]
+@@ -586,14 +605,64 @@ pub fn show() -> Result<(), String> {
+ 
+ pub fn hide() -> Result<(), String> {
+     on_main(|state, _| {
++        state.require_window()?;
++        state.order_out();
++        Ok(())
++    })
++}
++
++/// Shows the window hanging below the status item at [anchor], a screen frame,
++/// like a menu bar popover, or hides it when it is up. It leaves the Dock icon
++/// as it was, hides again when the app deactivates, and the next plain [show]
++/// puts it back where it was.
++pub fn toggle_attached(anchor: NSRect) -> Result<(), String> {
++    on_main(|state, mtm| {
+         let window = state.require_window()?;
+-        state.show_pending.set(false);
+-        state.restore_space_behavior();
+-        window.orderOut(None);
++        if window.isVisible() || state.show_pending.get() {
++            state.order_out();
++            return Ok(());
++        }
++        if is_full_screen_window(&window) {
++            state.show_on_active_space(&window, mtm);
++            return Ok(());
++        }
++        let screens = NSScreen::screens(mtm);
++        let visible = screens
++            .iter()
++            .find(|screen| rects_intersect(screen.frame(), anchor))
++            .or_else(|| window.screen())
++            .map_or_else(|| window.frame(), |screen| screen.visibleFrame());
++        if state.attached_origin.get().is_none() {
++            state.attached_origin.set(Some(window.frame().origin));
++        }
++        window.setFrameOrigin(attached_origin(anchor, visible, window.frame().size));
++        state.show_on_active_space(&window, mtm);
+         Ok(())
+     })
+ }
+ 
++const ATTACHED_GAP: f64 = 4.0;
++
++fn rects_intersect(a: NSRect, b: NSRect) -> bool {
++    a.origin.x < b.origin.x + b.size.width
++        && b.origin.x < a.origin.x + a.size.width
++        && a.origin.y < b.origin.y + b.size.height
++        && b.origin.y < a.origin.y + a.size.height
++}
++
++/// Centers [size] under [anchor] and keeps it inside [visible], all in
++/// AppKit's bottom-left screen coordinates.
++fn attached_origin(anchor: NSRect, visible: NSRect, size: NSSize) -> NSPoint {
++    let left = visible.origin.x + ATTACHED_GAP;
++    let right = visible.origin.x + visible.size.width - size.width - ATTACHED_GAP;
++    let x = (anchor.origin.x + anchor.size.width / 2.0 - size.width / 2.0)
++        .max(left)
++        .min(right.max(left));
++    let top = anchor.origin.y.min(visible.origin.y + visible.size.height) - ATTACHED_GAP;
++    let y = (top - size.height).max(visible.origin.y);
++    NSPoint::new(x, y)
++}
++
+ pub fn is_visible() -> Result<bool, String> {
+     on_main(|state, _| Ok(state.require_window()?.isVisible() || state.show_pending.get()))
+ }
+@@ -867,7 +936,24 @@ unsafe impl Send for PendingDrag {}
+ 
+ #[cfg(test)]
+ mod tests {
+-    use super::argb_channels;
++    use super::{argb_channels, attached_origin};
++    use objc2_foundation::{NSPoint, NSRect, NSSize};
++
++    #[test]
++    fn attached_window_hangs_centred_below_the_status_item() {
++        let visible = NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(1440.0, 875.0));
++        let anchor = NSRect::new(NSPoint::new(700.0, 875.0), NSSize::new(40.0, 24.0));
++        let origin = attached_origin(anchor, visible, NSSize::new(400.0, 600.0));
++        assert_eq!((origin.x, origin.y), (520.0, 271.0));
++    }
++
++    #[test]
++    fn attached_window_stays_on_screen() {
++        let visible = NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(1440.0, 875.0));
++        let corner = NSRect::new(NSPoint::new(1410.0, 875.0), NSSize::new(30.0, 24.0));
++        let origin = attached_origin(corner, visible, NSSize::new(400.0, 1000.0));
++        assert_eq!((origin.x, origin.y), (1036.0, 0.0));
++    }
+ 
+     #[test]
+     fn argb_splits_into_alpha_red_green_blue() {
+-- 
+2.55.0
+

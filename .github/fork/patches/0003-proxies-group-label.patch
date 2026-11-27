@@ -1,0 +1,71 @@
+From 962f69a27db0543e3c6125405556f7db53c02705 Mon Sep 17 00:00:00 2001
+From: a1go3 <116062404+a1go3@users.noreply.github.com>
+Date: Fri, 27 Nov 2026 21:33:07 +0300
+Subject: [PATCH] feat(proxies): drop the group type label from the group
+ header
+
+The collapsed header showed the group's type, such as Selector, beside the expand button; it tells the user nothing they act on, so the header now carries only the expand button until the group opens.
+
+Changelog: The proxies page no longer shows a group's type beside its name
+---
+ lib/views/proxies/list.dart | 15 +++------------
+ 1 file changed, 3 insertions(+), 12 deletions(-)
+
+diff --git a/lib/views/proxies/list.dart b/lib/views/proxies/list.dart
+index d7e5306f..481ce9e2 100644
+--- a/lib/views/proxies/list.dart
++++ b/lib/views/proxies/list.dart
+@@ -613,7 +613,6 @@ class ListHeader extends ConsumerWidget {
+               isExpand: isExpand,
+               unfold: unfold,
+               isDelayTesting: isDelayTesting,
+-              groupType: group.type.name,
+               onScrollToSelected: () {
+                 onScrollToSelected(groupName);
+               },
+@@ -787,7 +786,6 @@ class _GroupActions extends StatelessWidget {
+     required this.isExpand,
+     required this.unfold,
+     required this.isDelayTesting,
+-    required this.groupType,
+     required this.onScrollToSelected,
+     required this.onDelayTest,
+     required this.onToggle,
+@@ -796,7 +794,6 @@ class _GroupActions extends StatelessWidget {
+   final bool isExpand;
+   final Animation<double> unfold;
+   final bool isDelayTesting;
+-  final String groupType;
+   final VoidCallback onScrollToSelected;
+   final VoidCallback onDelayTest;
+   final VoidCallback onToggle;
+@@ -807,7 +804,7 @@ class _GroupActions extends StatelessWidget {
+       size: TonalButtonSize.compact,
+       child: Row(
+         children: [
+-          if (isExpand)
++          if (isExpand) ...[
+             TonalButtonGroup(
+               size: TonalButtonSize.compact,
+               children: [
+@@ -825,15 +822,9 @@ class _GroupActions extends StatelessWidget {
+                       : const GlyphIcon(AppGlyphs.bolt),
+                 ),
+               ],
+-            )
+-          else
+-            Text(
+-              groupType,
+-              style: AppTextStyle.caption1
+-                  .of(context, emphasized: true)
+-                  .toLight,
+             ),
+-          const SizedBox(width: 6),
++            const SizedBox(width: 6),
++          ],
+           ElasticPress(
+             child: IconButton(
+               tooltip: isExpand
+-- 
+2.55.0
+

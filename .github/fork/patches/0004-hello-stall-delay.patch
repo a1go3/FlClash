@@ -1,0 +1,335 @@
+From 66c0a1ab968aa6b3d444682f07ea24c3ac6b48da Mon Sep 17 00:00:00 2001
+From: a1go3 <116062404+a1go3@users.noreply.github.com>
+Date: Fri, 27 Nov 2026 21:39:01 +0300
+Subject: [PATCH] feat(proxies): tell a ClientHello nobody answered apart from
+ a timeout
+
+A frozen server port lets the TCP connection up and drops the ClientHello, which the delay test showed as a plain timeout. The core now answers -3 for a test whose error carries the HandshakeStalled marker the fork's core patch sets, and delay results show "No reply" for it. The marker is matched by method, so the core still builds against a stock mihomo.
+
+Changelog: Delay tests show "No reply" when the server never answered the TLS hello
+---
+ arb/intl_en.arb                   |  1 +
+ arb/intl_es.arb                   |  1 +
+ arb/intl_fr.arb                   |  1 +
+ arb/intl_ja.arb                   |  1 +
+ arb/intl_ko.arb                   |  1 +
+ arb/intl_ru.arb                   |  1 +
+ arb/intl_zh.arb                   |  1 +
+ core/delay.go                     | 16 ++++++++++++++--
+ core/hub_test.go                  | 15 +++++++++++++++
+ lib/common/app_localizations.dart |  8 +++++---
+ lib/common/constant.dart          |  1 +
+ lib/l10n/l10n.dart                |  6 ++++++
+ lib/l10n/l10n_en.dart             |  3 +++
+ lib/l10n/l10n_es.dart             |  3 +++
+ lib/l10n/l10n_fr.dart             |  3 +++
+ lib/l10n/l10n_ja.dart             |  3 +++
+ lib/l10n/l10n_ko.dart             |  3 +++
+ lib/l10n/l10n_ru.dart             |  3 +++
+ lib/l10n/l10n_zh.dart             |  3 +++
+ 19 files changed, 69 insertions(+), 5 deletions(-)
+
+diff --git a/arb/intl_en.arb b/arb/intl_en.arb
+index 0e46608c..8bfb8132 100644
+--- a/arb/intl_en.arb
++++ b/arb/intl_en.arb
+@@ -790,6 +790,7 @@
+   "splitStrategyNotEmpty": "Split strategy cannot be empty",
+   "timeout": "Timeout",
+   "delayFailed": "Failed",
++  "helloStalled": "No reply",
+   "invalidSubRule": "{subRule} is an invalid SUB_RULE",
+   "invalidPolicy": "{target} is an invalid policy",
+   "invalidProxyProvider": "{providerName} is an invalid proxy provider",
+diff --git a/arb/intl_es.arb b/arb/intl_es.arb
+index 9c9fcac9..2ae91649 100644
+--- a/arb/intl_es.arb
++++ b/arb/intl_es.arb
+@@ -716,6 +716,7 @@
+   "splitStrategyNotEmpty": "La estrategia de división no puede estar vacía",
+   "timeout": "Tiempo agotado",
+   "delayFailed": "Fallido",
++  "helloStalled": "Sin respuesta",
+   "invalidSubRule": "{subRule} no es una SUB_RULE válida",
+   "invalidPolicy": "{target} no es una política válida",
+   "invalidProxyProvider": "{providerName} no es un proveedor de proxies válido",
+diff --git a/arb/intl_fr.arb b/arb/intl_fr.arb
+index 83382327..bfdc1700 100644
+--- a/arb/intl_fr.arb
++++ b/arb/intl_fr.arb
+@@ -716,6 +716,7 @@
+   "splitStrategyNotEmpty": "La stratégie de répartition ne peut pas être vide",
+   "timeout": "Expiré",
+   "delayFailed": "Échec",
++  "helloStalled": "Pas de réponse",
+   "invalidSubRule": "{subRule} n’est pas un SUB_RULE valide",
+   "invalidPolicy": "{target} n’est pas une stratégie valide",
+   "invalidProxyProvider": "{providerName} n’est pas un fournisseur de proxys valide",
+diff --git a/arb/intl_ja.arb b/arb/intl_ja.arb
+index c3a16338..98fe2649 100644
+--- a/arb/intl_ja.arb
++++ b/arb/intl_ja.arb
+@@ -716,6 +716,7 @@
+   "splitStrategyNotEmpty": "振り分け戦略は空にできません",
+   "timeout": "タイムアウト",
+   "delayFailed": "失敗",
++  "helloStalled": "応答なし",
+   "invalidSubRule": "{subRule} は無効な SUB_RULE です",
+   "invalidPolicy": "{target} は無効なポリシーです",
+   "invalidProxyProvider": "{providerName} は無効なプロキシプロバイダーです",
+diff --git a/arb/intl_ko.arb b/arb/intl_ko.arb
+index b70db1c4..0cb8922f 100644
+--- a/arb/intl_ko.arb
++++ b/arb/intl_ko.arb
+@@ -716,6 +716,7 @@
+   "splitStrategyNotEmpty": "분할 전략을 입력하세요",
+   "timeout": "시간 초과",
+   "delayFailed": "실패",
++  "helloStalled": "응답 없음",
+   "invalidSubRule": "올바르지 않은 SUB_RULE: {subRule}",
+   "invalidPolicy": "올바르지 않은 정책: {target}",
+   "invalidProxyProvider": "올바르지 않은 프록시 공급자: {providerName}",
+diff --git a/arb/intl_ru.arb b/arb/intl_ru.arb
+index 3e9de383..1f356063 100644
+--- a/arb/intl_ru.arb
++++ b/arb/intl_ru.arb
+@@ -716,6 +716,7 @@
+   "splitStrategyNotEmpty": "Стратегия распределения не может быть пустой",
+   "timeout": "Тайм-аут",
+   "delayFailed": "Сбой",
++  "helloStalled": "Нет ответа",
+   "invalidSubRule": "{subRule} — недопустимый SUB_RULE",
+   "invalidPolicy": "{target} — недопустимая политика",
+   "invalidProxyProvider": "{providerName} — недопустимый провайдер прокси",
+diff --git a/arb/intl_zh.arb b/arb/intl_zh.arb
+index fc7d51a7..01e19e39 100644
+--- a/arb/intl_zh.arb
++++ b/arb/intl_zh.arb
+@@ -716,6 +716,7 @@
+   "splitStrategyNotEmpty": "分流策略不能为空",
+   "timeout": "超时",
+   "delayFailed": "失败",
++  "helloStalled": "无响应",
+   "invalidSubRule": "{subRule} 是一个无效的SUB_RULE",
+   "invalidPolicy": "{target} 是一个无效的策略",
+   "invalidProxyProvider": "{providerName} 是一个无效的代理集",
+diff --git a/core/delay.go b/core/delay.go
+index b0688384..965a5d2a 100644
+--- a/core/delay.go
++++ b/core/delay.go
+@@ -2,6 +2,7 @@ package core
+ 
+ import (
+ 	"context"
++	"errors"
+ 	"slices"
+ 	"sync/atomic"
+ 	"time"
+@@ -41,8 +42,9 @@ func currentTestURL() string {
+ }
+ 
+ const (
+-	delayTimedOut int32 = -1
+-	delayFailed   int32 = -2
++	delayTimedOut     int32 = -1
++	delayFailed       int32 = -2
++	delayHelloStalled int32 = -3
+ )
+ 
+ func delayValue(delay uint16, timedOut bool) int32 {
+@@ -101,6 +103,9 @@ func handleTestDelay(params *TestDelayParams) *Delay {
+ 		delay = 0
+ 	}
+ 	result.Value = delayValue(delay, ctx.Err() != nil)
++	if isHelloStall(err) {
++		result.Value = delayHelloStalled
++	}
+ 	return result
+ }
+ 
+@@ -126,3 +131,10 @@ func configuredTestTimeout(name, url string) (time.Duration, bool) {
+ 	}
+ 	return longest, longest > 0
+ }
++
++// The fork's core patch marks a REALITY ClientHello that got no answer; matching
++// the method rather than the type keeps this building against a stock core.
++func isHelloStall(err error) bool {
++	var stall interface{ HandshakeStalled() bool }
++	return errors.As(err, &stall) && stall.HandshakeStalled()
++}
+diff --git a/core/hub_test.go b/core/hub_test.go
+index e52a9671..039eb4fc 100644
+--- a/core/hub_test.go
++++ b/core/hub_test.go
+@@ -245,6 +245,21 @@ func TestIsProxyGroupType(t *testing.T) {
+ 	}
+ }
+ 
++type helloStallError struct{}
++
++func (helloStallError) Error() string { return "stalled" }
++
++func (helloStallError) HandshakeStalled() bool { return true }
++
++func TestIsHelloStall(t *testing.T) {
++	if !isHelloStall(fmt.Errorf("1.2.3.4:443 connect error: %w", helloStallError{})) {
++		t.Error("a wrapped stall is not recognised")
++	}
++	if isHelloStall(errors.New("connection refused")) || isHelloStall(nil) {
++		t.Error("an error without the stall method counts as a stall")
++	}
++}
++
+ func TestDelayValue(t *testing.T) {
+ 	tests := []struct {
+ 		delay    uint16
+diff --git a/lib/common/app_localizations.dart b/lib/common/app_localizations.dart
+index 5b55e22a..46066cfc 100644
+--- a/lib/common/app_localizations.dart
++++ b/lib/common/app_localizations.dart
+@@ -173,9 +173,11 @@ String coreSessionLostMessage(
+ }
+ 
+ String delayFailureText(int delay, AppLocalizations appLocalizations) {
+-  return delay == delayTimedOutValue
+-      ? appLocalizations.timeout
+-      : appLocalizations.delayFailed;
++  return switch (delay) {
++    delayTimedOutValue => appLocalizations.timeout,
++    delayHelloStalledValue => appLocalizations.helloStalled,
++    _ => appLocalizations.delayFailed,
++  };
+ }
+ 
+ Locale? getLocaleForString(String? localString) {
+diff --git a/lib/common/constant.dart b/lib/common/constant.dart
+index 17363f8e..c9453ab5 100644
+--- a/lib/common/constant.dart
++++ b/lib/common/constant.dart
+@@ -64,6 +64,7 @@ const defaultDelayTestTimeout = 8000;
+ const delayTestGuardDuration = Duration(seconds: 30);
+ 
+ const delayTimedOutValue = -1;
++const delayHelloStalledValue = -3;
+ 
+ const probeTimeoutDuration = Duration(seconds: 10);
+ 
+diff --git a/lib/l10n/l10n.dart b/lib/l10n/l10n.dart
+index 3edd655e..68bfede4 100644
+--- a/lib/l10n/l10n.dart
++++ b/lib/l10n/l10n.dart
+@@ -4410,6 +4410,12 @@ abstract class AppLocalizations {
+   /// **'Failed'**
+   String get delayFailed;
+ 
++  /// No description provided for @helloStalled.
++  ///
++  /// In en, this message translates to:
++  /// **'No reply'**
++  String get helloStalled;
++
+   /// No description provided for @invalidSubRule.
+   ///
+   /// In en, this message translates to:
+diff --git a/lib/l10n/l10n_en.dart b/lib/l10n/l10n_en.dart
+index 39b77fe6..78ad9059 100644
+--- a/lib/l10n/l10n_en.dart
++++ b/lib/l10n/l10n_en.dart
+@@ -2392,6 +2392,9 @@ class AppLocalizationsEn extends AppLocalizations {
+   @override
+   String get delayFailed => 'Failed';
+ 
++  @override
++  String get helloStalled => 'No reply';
++
+   @override
+   String invalidSubRule(Object subRule) {
+     return '$subRule is an invalid SUB_RULE';
+diff --git a/lib/l10n/l10n_es.dart b/lib/l10n/l10n_es.dart
+index 0a9e0131..ff1d3669 100644
+--- a/lib/l10n/l10n_es.dart
++++ b/lib/l10n/l10n_es.dart
+@@ -2426,6 +2426,9 @@ class AppLocalizationsEs extends AppLocalizations {
+   @override
+   String get delayFailed => 'Fallido';
+ 
++  @override
++  String get helloStalled => 'Sin respuesta';
++
+   @override
+   String invalidSubRule(Object subRule) {
+     return '$subRule no es una SUB_RULE válida';
+diff --git a/lib/l10n/l10n_fr.dart b/lib/l10n/l10n_fr.dart
+index 2cdd9275..fb05ae7b 100644
+--- a/lib/l10n/l10n_fr.dart
++++ b/lib/l10n/l10n_fr.dart
+@@ -2424,6 +2424,9 @@ class AppLocalizationsFr extends AppLocalizations {
+   @override
+   String get delayFailed => 'Échec';
+ 
++  @override
++  String get helloStalled => 'Pas de réponse';
++
+   @override
+   String invalidSubRule(Object subRule) {
+     return '$subRule n’est pas un SUB_RULE valide';
+diff --git a/lib/l10n/l10n_ja.dart b/lib/l10n/l10n_ja.dart
+index d9efa14a..320f6d81 100644
+--- a/lib/l10n/l10n_ja.dart
++++ b/lib/l10n/l10n_ja.dart
+@@ -2282,6 +2282,9 @@ class AppLocalizationsJa extends AppLocalizations {
+   @override
+   String get delayFailed => '失敗';
+ 
++  @override
++  String get helloStalled => '応答なし';
++
+   @override
+   String invalidSubRule(Object subRule) {
+     return '$subRule は無効な SUB_RULE です';
+diff --git a/lib/l10n/l10n_ko.dart b/lib/l10n/l10n_ko.dart
+index 81b1e3ac..42ea9b2f 100644
+--- a/lib/l10n/l10n_ko.dart
++++ b/lib/l10n/l10n_ko.dart
+@@ -2329,6 +2329,9 @@ class AppLocalizationsKo extends AppLocalizations {
+   @override
+   String get delayFailed => '실패';
+ 
++  @override
++  String get helloStalled => '응답 없음';
++
+   @override
+   String invalidSubRule(Object subRule) {
+     return '올바르지 않은 SUB_RULE: $subRule';
+diff --git a/lib/l10n/l10n_ru.dart b/lib/l10n/l10n_ru.dart
+index 5157ec81..1faa1c59 100644
+--- a/lib/l10n/l10n_ru.dart
++++ b/lib/l10n/l10n_ru.dart
+@@ -2398,6 +2398,9 @@ class AppLocalizationsRu extends AppLocalizations {
+   @override
+   String get delayFailed => 'Сбой';
+ 
++  @override
++  String get helloStalled => 'Нет ответа';
++
+   @override
+   String invalidSubRule(Object subRule) {
+     return '$subRule — недопустимый SUB_RULE';
+diff --git a/lib/l10n/l10n_zh.dart b/lib/l10n/l10n_zh.dart
+index 7a167234..964a5303 100644
+--- a/lib/l10n/l10n_zh.dart
++++ b/lib/l10n/l10n_zh.dart
+@@ -2264,6 +2264,9 @@ class AppLocalizationsZh extends AppLocalizations {
+   @override
+   String get delayFailed => '失败';
+ 
++  @override
++  String get helloStalled => '无响应';
++
+   @override
+   String invalidSubRule(Object subRule) {
+     return '$subRule 是一个无效的SUB_RULE';
+-- 
+2.55.0
+

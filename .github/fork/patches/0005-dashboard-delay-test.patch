@@ -1,0 +1,137 @@
+From 0da012a887fd1df909e85bd9d80eb387b63d42f8 Mon Sep 17 00:00:00 2001
+From: a1go3 <116062404+a1go3@users.noreply.github.com>
+Date: Fri, 27 Nov 2026 21:41:10 +0300
+Subject: [PATCH] feat(dashboard): test proxy group delays from the proxy
+ groups card
+
+The card shows each group's selection but offered no way to measure it, so a fresh session showed no delays until the proxies page was opened. A bolt beside the card title now tests every group the card shows.
+
+Changelog: Test proxy group delays from the dashboard's proxy groups card
+---
+ lib/views/dashboard/widgets/proxy_groups.dart | 46 +++++++++++++++++++
+ .../dashboard/proxy_groups_card_test.dart     | 29 ++++++++++++
+ 2 files changed, 75 insertions(+)
+
+diff --git a/lib/views/dashboard/widgets/proxy_groups.dart b/lib/views/dashboard/widgets/proxy_groups.dart
+index d6026b42..6c11cb39 100644
+--- a/lib/views/dashboard/widgets/proxy_groups.dart
++++ b/lib/views/dashboard/widgets/proxy_groups.dart
+@@ -291,6 +291,7 @@ class _GroupsHeader extends StatelessWidget {
+         _TimeoutChip(groups: groups),
+       ],
+       trailing: [
++        _DelayTestButton(groups: groups),
+         if (!mobile)
+           Transform.translate(
+             offset: const Offset(8, 0),
+@@ -307,6 +308,51 @@ class _GroupsHeader extends StatelessWidget {
+   }
+ }
+ 
++/// Tests the delay of every group the card shows, so a fresh session has
++/// numbers without opening the proxies page.
++class _DelayTestButton extends ConsumerStatefulWidget {
++  const _DelayTestButton({required this.groups});
++
++  final List<Group> groups;
++
++  @override
++  ConsumerState<_DelayTestButton> createState() => _DelayTestButtonState();
++}
++
++class _DelayTestButtonState extends ConsumerState<_DelayTestButton> {
++  var _isTesting = false;
++
++  Future<void> _test() async {
++    setState(() => _isTesting = true);
++    try {
++      await ref
++          .read(proxiesActionProvider.notifier)
++          .delayTestGroups(widget.groups);
++    } finally {
++      if (mounted) {
++        setState(() => _isTesting = false);
++      }
++    }
++  }
++
++  @override
++  Widget build(BuildContext context) {
++    if (_isTesting) {
++      return const SizedBox.square(
++        dimension: DashboardIconButton.size,
++        child: Center(
++          child: ActivityIndicator(size: DashboardIconButton.glyphSize),
++        ),
++      );
++    }
++    return DashboardIconButton(
++      glyph: AppGlyphs.bolt,
++      tooltip: context.appLocalizations.delayTest,
++      onPressed: widget.groups.isEmpty ? null : _test,
++    );
++  }
++}
++
+ class _GroupsFigure extends StatelessWidget {
+   const _GroupsFigure({required this.groups, required this.metrics});
+ 
+diff --git a/test/views/dashboard/proxy_groups_card_test.dart b/test/views/dashboard/proxy_groups_card_test.dart
+index cc303b79..cbfd6214 100644
+--- a/test/views/dashboard/proxy_groups_card_test.dart
++++ b/test/views/dashboard/proxy_groups_card_test.dart
+@@ -18,6 +18,15 @@ import '../../helpers/host_scaffold.dart';
+ 
+ const _testUrl = 'https://test.example/generate_204';
+ 
++class _RecordingProxiesAction extends ProxiesAction {
++  static final List<List<String>> tested = [];
++
++  @override
++  Future<void> delayTestGroups(List<Group> groups) async {
++    tested.add([for (final group in groups) group.name]);
++  }
++}
++
+ Group _group(String name, List<String> proxies, {String? now}) => Group(
+   type: GroupType.Selector,
+   name: name,
+@@ -43,8 +52,10 @@ void main() {
+           ]),
+         ),
+         coreStatusProvider.overrideWithBuild((_, _) => CoreStatus.connected),
++        proxiesActionProvider.overrideWith(_RecordingProxiesAction.new),
+       ],
+     );
++    _RecordingProxiesAction.tested.clear();
+     globalState.container = container;
+     container.listen(groupsProvider, (_, _) {});
+     container.read(currentProfileIdProvider.notifier).value = 1;
+@@ -222,6 +233,24 @@ void main() {
+     expect(tester.takeException(), isNull);
+   });
+ 
++  testWidgets('the header tests the delay of every shown group', (
++    tester,
++  ) async {
++    container.read(groupsProvider.notifier).value = [
++      _group('Auto', ['HK-01'], now: 'HK-01'),
++      _group('Media', ['JP-01'], now: 'JP-01'),
++    ];
++    await pumpCard(tester);
++
++    await tester.tap(find.byTooltip('Delay test'));
++    await tester.pump();
++
++    expect(_RecordingProxiesAction.tested, [
++      ['Auto', 'Media'],
++    ]);
++    expect(tester.takeException(), isNull);
++  });
++
+   testWidgets('a narrow card lists its tiles in one column', (tester) async {
+     container.read(groupsProvider.notifier).value = [
+       _group('G0', ['N0'], now: 'N0'),
+-- 
+2.55.0
+

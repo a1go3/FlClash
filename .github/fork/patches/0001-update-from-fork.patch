@@ -1,0 +1,84 @@
+From 7412667f59c534853422999438be076b5b9706a0 Mon Sep 17 00:00:00 2001
+From: a1go3 <116062404+a1go3@users.noreply.github.com>
+Date: Fri, 27 Nov 2026 21:29:55 +0300
+Subject: [PATCH] feat(update): check and install this fork's releases
+
+The update check, the self-update downloads and the About link point at a1go3/FlClash. Its releases are tagged pq-X.Y.Z, so tags read and name release files with that prefix too, and the installed updater finds the fork's setup and dmg.
+
+Changelog: Updates come from this fork's releases
+---
+ lib/common/constant.dart              | 2 +-
+ lib/common/release_asset.dart         | 2 +-
+ lib/common/release_version.dart       | 3 ++-
+ test/common/release_asset_test.dart   | 1 +
+ test/common/release_version_test.dart | 1 +
+ 5 files changed, 6 insertions(+), 3 deletions(-)
+
+diff --git a/lib/common/constant.dart b/lib/common/constant.dart
+index 8af0699e..17363f8e 100644
+--- a/lib/common/constant.dart
++++ b/lib/common/constant.dart
+@@ -137,7 +137,7 @@ const configKey = 'config';
+ const systemDnsRecordKey = 'system_dns_record';
+ const bootRecordKey = 'boot_record';
+ const appliedConfigMd5Key = 'applied_config_md5';
+-const repository = 'chen08209/FlClash';
++const repository = 'a1go3/FlClash';
+ const maxMobileWidth = 600;
+ const maxLaptopWidth = 840;
+ const defaultTestUrl = 'https://www.gstatic.com/generate_204';
+diff --git a/lib/common/release_asset.dart b/lib/common/release_asset.dart
+index c59217f2..34a4f537 100644
+--- a/lib/common/release_asset.dart
++++ b/lib/common/release_asset.dart
+@@ -15,7 +15,7 @@ enum ReleaseForm { setup, portable }
+ /// GitHub rewrites `+` in asset names, so a rebuild tag such as
+ /// `v0.9.4-rs.1+2` names its files `0.9.4-rs.1.2`.
+ String releaseVersionOfTag(String tag) {
+-  final version = tag.startsWith('v') ? tag.substring(1) : tag;
++  final version = tag.replaceFirst(RegExp('^(v|pq-)'), '');
+   return version.replaceAll('+', '.');
+ }
+ 
+diff --git a/lib/common/release_version.dart b/lib/common/release_version.dart
+index ef45ba3f..3f766428 100644
+--- a/lib/common/release_version.dart
++++ b/lib/common/release_version.dart
+@@ -18,8 +18,9 @@ final class ReleaseVersion implements Comparable<ReleaseVersion> {
+   final List<String> prerelease;
+   final int build;
+ 
++  // This fork tags its releases pq-X.Y.Z.
+   static final _pattern = RegExp(
+-    r'^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+(\d+))?$',
++    r'^(?:v|pq-)?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+(\d+))?$',
+   );
+ 
+   static ReleaseVersion? tryParse(String tag) {
+diff --git a/test/common/release_asset_test.dart b/test/common/release_asset_test.dart
+index 5147e1da..73a9b0f3 100644
+--- a/test/common/release_asset_test.dart
++++ b/test/common/release_asset_test.dart
+@@ -126,6 +126,7 @@ void main() {
+ 
+   test('a rebuild tag keeps its number without a plus', () {
+     expect(releaseVersionOfTag('v0.9.4'), '0.9.4');
++    expect(releaseVersionOfTag('pq-0.10.0'), '0.10.0');
+     expect(releaseVersionOfTag('v0.9.4-rs.1+2'), '0.9.4-rs.1.2');
+   });
+ 
+diff --git a/test/common/release_version_test.dart b/test/common/release_version_test.dart
+index 8625e227..5077085c 100644
+--- a/test/common/release_version_test.dart
++++ b/test/common/release_version_test.dart
+@@ -60,6 +60,7 @@ void main() {
+ 
+     test('accepts a version without the v and rejects what is no tag', () {
+       expect(_v('1.2.3').compareTo(_v('v1.2.3')), 0);
++      expect(_v('pq-1.2.3').compareTo(_v('v1.2.3')), 0);
+       expect(ReleaseVersion.tryParse('latest'), isNull);
+       expect(ReleaseVersion.tryParse('v1.2'), isNull);
+       expect(ReleaseVersion.tryParse('v1.2.3+build.1'), isNull);
+-- 
+2.55.0
+
