@@ -1,7 +1,8 @@
-From 7d6726e464fb4ed41d5c092a10efb04217f2b84d Mon Sep 17 00:00:00 2001
+From 34c51ffcc8c9b37b634169de55cf8cfc180156ce Mon Sep 17 00:00:00 2001
 From: a1go3 <116062404+a1go3@users.noreply.github.com>
 Date: Fri, 16 Oct 2026 23:57:44 +0300
-Subject: [PATCH] feat(xhttp): reuse connections by default like Xray's XMUX
+Subject: [PATCH 1/6] feat(xhttp): reuse connections by default like Xray's
+ XMUX
 
 An XHTTP outbound without reuse-settings opened a new TCP and TLS session for every proxied connection, about 25 a minute for one device, where Xray clients open a few. With no reuse-settings the outbound now takes Xray's XMUX defaults: 16 to 32 streams per connection, 600 to 900 requests and 1800 to 3000 seconds before a connection retires.
 ---
