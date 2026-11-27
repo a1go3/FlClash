@@ -1,0 +1,690 @@
+From 3dde21148ddeae88fc0fdb5932de7d0ae62d61de Mon Sep 17 00:00:00 2001
+From: a1go3 <116062404+a1go3@users.noreply.github.com>
+Date: Fri, 27 Nov 2026 21:54:37 +0300
+Subject: [PATCH 4/4] feat: pace new server connections and cap XHTTP
+ connections
+
+When a provider filter starts freezing new connections, the client answered with hundreds of them, each a large ClientHello that kept the port frozen. New connections to one server address and port are now established one at a time and a set interval apart, and a failed one pauses the next for 2, 4, 8, 16, 32 and then 60 seconds until one succeeds; an attempt during a pause fails at once with a PauseError the delay test reports. XHTTP pools dial through the same guard, max-connections is a hard cap with streams queueing in the open connections, and it defaults to 2 when the profile sets none. ClientHello splitting follows an app-wide mode, off unless set, which a profile's tls-fragment overrides.
+---
+ adapter/outbound/vless.go         | 100 ++++++++++++++----
+ adapter/reality_stall_test.go     |  44 ++++++++
+ component/dialguard/guard.go      | 162 ++++++++++++++++++++++++++++++
+ component/dialguard/guard_test.go | 106 +++++++++++++++++++
+ component/tls/fragment.go         |  27 +++++
+ component/tls/fragment_test.go    |  13 +++
+ transport/xhttp/reuse.go          |  18 ++++
+ transport/xhttp/reuse_test.go     |   8 +-
+ 8 files changed, 457 insertions(+), 21 deletions(-)
+ create mode 100644 component/dialguard/guard.go
+ create mode 100644 component/dialguard/guard_test.go
+
+diff --git a/adapter/outbound/vless.go b/adapter/outbound/vless.go
+index bb6dfa2..7cd951b 100644
+--- a/adapter/outbound/vless.go
++++ b/adapter/outbound/vless.go
+@@ -15,6 +15,7 @@ import (
+ 	N "github.com/metacubex/mihomo/common/net"
+ 	"github.com/metacubex/mihomo/common/utils"
+ 	"github.com/metacubex/mihomo/component/ca"
++	"github.com/metacubex/mihomo/component/dialguard"
+ 	"github.com/metacubex/mihomo/component/ech"
+ 	tlsC "github.com/metacubex/mihomo/component/tls"
+ 	C "github.com/metacubex/mihomo/constant"
+@@ -54,7 +55,8 @@ type Vless struct {
+ 	restlsConfig    *restls.Config
+ 	jlsConfig       *jls.Config
+ 	realityConfig   *tlsC.RealityConfig
+-	fragmentConfig  *tlsC.FragmentConfig
++	// nil follows the app-wide fragment mode
++	fragmentConfig *tlsC.FragmentConfig
+ 
+ 	// for xhttp: TLS handshakes still waiting for the server's answer
+ 	pendingHandshakes atomic.Int32
+@@ -103,18 +105,14 @@ type TLSFragmentOptions struct {
+ 	Interval string `proxy:"interval,omitempty"`
+ }
+ 
+-// REALITY profiles split the ClientHello unless they say otherwise: provider
+-// filters freeze a server port on a whole hello in the first record, and
+-// subscriptions carry no fragment settings.
+-func (o *TLSFragmentOptions) Parse(isReality bool) (*tlsC.FragmentConfig, error) {
++// Parse answers nil when the profile leaves fragmenting to the app-wide mode;
++// a profile that turns it off gets an empty config.
++func (o *TLSFragmentOptions) Parse() (*tlsC.FragmentConfig, error) {
+ 	if o == nil {
+-		if !isReality {
+-			return nil, nil
+-		}
+-		return tlsC.ParseFragmentConfig("", "", "")
++		return nil, nil
+ 	}
+ 	if o.Enable != nil && !*o.Enable {
+-		return nil, nil
++		return &tlsC.FragmentConfig{}, nil
+ 	}
+ 	return tlsC.ParseFragmentConfig(o.Packets, o.Length, o.Interval)
+ }
+@@ -156,14 +154,17 @@ type XHTTPReuseSettings struct {
+ 	HKeepAlivePeriod int    `proxy:"h-keep-alive-period,omitempty"`
+ }
+ 
+-// Xray's XMUX defaults for an XHTTP outbound that sets none; without reuse
+-// every proxied connection opens its own TCP and TLS session to the server.
++// Reuse for an XHTTP outbound that sets none: without it every proxied
++// connection opens its own TCP and TLS session to the server, and a provider
++// filter answers a burst of them by freezing the port.
+ var defaultXHTTPReuseSettings = XHTTPReuseSettings{
+-	MaxConcurrency:   "16-32",
++	MaxConnections:   defaultXHTTPMaxConnections,
+ 	HMaxRequestTimes: "600-900",
+ 	HMaxReusableSecs: "1800-3000",
+ }
+ 
++const defaultXHTTPMaxConnections = "2"
++
+ type XHTTPDownloadSettings struct {
+ 	// xhttp part
+ 	Path          *string             `proxy:"path,omitempty"`
+@@ -357,7 +358,7 @@ func (v *Vless) streamTLSConn(ctx context.Context, conn net.Conn, isH2 bool) (ne
+ 			Restls:            v.restlsConfig,
+ 			JLS:               v.jlsConfig,
+ 			Reality:           v.realityConfig,
+-			Fragment:          v.fragmentConfig,
++			Fragment:          v.fragment(),
+ 			NextProtos:        v.option.ALPN,
+ 		}
+ 
+@@ -375,6 +376,33 @@ func (v *Vless) streamTLSConn(ctx context.Context, conn net.Conn, isH2 bool) (ne
+ 	return conn, nil
+ }
+ 
++// acquire paces the outbounds that open one server connection per proxied
++// connection; XHTTP and gRPC pool theirs and pace the dials of the pool.
++func (v *Vless) acquire(ctx context.Context) (func(error), error) {
++	switch v.option.Network {
++	case "xhttp", "grpc":
++		return func(error) {}, nil
++	}
++	return dialguard.Acquire(ctx, v.addr)
++}
++
++func (v *Vless) fragment() *tlsC.FragmentConfig {
++	switch {
++	case v.fragmentConfig == nil:
++		return tlsC.DefaultFragmentConfig()
++	case v.fragmentConfig.MaxLength == 0:
++		return nil
++	}
++	return v.fragmentConfig
++}
++
++// guardedConn carries a pooled dial's guard to the TLS handshake that
++// finishes establishing it.
++type guardedConn struct {
++	net.Conn
++	release func(error)
++}
++
+ func (v *Vless) dialContext(ctx context.Context) (c net.Conn, err error) {
+ 	switch v.option.Network {
+ 	case "grpc": // gun transport
+@@ -383,8 +411,12 @@ func (v *Vless) dialContext(ctx context.Context) (c net.Conn, err error) {
+ 		c, err = v.xhttpClient.Dial(ctx)
+ 		// Streams ride on connections the transport dials apart from them, so a
+ 		// dial out of time while a handshake still waits for the server is a stall.
+-		if err != nil && ctx.Err() != nil && v.pendingHandshakes.Load() > 0 {
+-			err = &tlsC.HandshakeStallError{Err: err}
++		if err != nil {
++			if pause := dialguard.Paused(v.addr); pause != nil {
++				err = pause
++			} else if ctx.Err() != nil && v.pendingHandshakes.Load() > 0 {
++				err = &tlsC.HandshakeStallError{Err: err}
++			}
+ 		}
+ 		return c, err
+ 	default:
+@@ -394,8 +426,13 @@ func (v *Vless) dialContext(ctx context.Context) (c net.Conn, err error) {
+ 
+ // DialContext implements C.ProxyAdapter
+ func (v *Vless) DialContext(ctx context.Context, metadata *C.Metadata) (_ C.Conn, err error) {
++	release, err := v.acquire(ctx)
++	if err != nil {
++		return nil, fmt.Errorf("%s connect error: %w", v.addr, err)
++	}
+ 	c, err := v.dialContext(ctx)
+ 	if err != nil {
++		release(err)
+ 		return nil, fmt.Errorf("%s connect error: %w", v.addr, err)
+ 	}
+ 	defer func(c net.Conn) {
+@@ -403,6 +440,7 @@ func (v *Vless) DialContext(ctx context.Context, metadata *C.Metadata) (_ C.Conn
+ 	}(c)
+ 
+ 	c, err = v.StreamConnContext(ctx, c, metadata)
++	release(err)
+ 	if err != nil {
+ 		return nil, fmt.Errorf("%s connect error: %w", v.addr, err)
+ 	}
+@@ -415,8 +453,13 @@ func (v *Vless) ListenPacketContext(ctx context.Context, metadata *C.Metadata) (
+ 		return nil, err
+ 	}
+ 
++	release, err := v.acquire(ctx)
++	if err != nil {
++		return nil, fmt.Errorf("%s connect error: %w", v.addr, err)
++	}
+ 	c, err := v.dialContext(ctx)
+ 	if err != nil {
++		release(err)
+ 		return nil, fmt.Errorf("%s connect error: %w", v.addr, err)
+ 	}
+ 	defer func(c net.Conn) {
+@@ -424,6 +467,7 @@ func (v *Vless) ListenPacketContext(ctx context.Context, metadata *C.Metadata) (
+ 	}(c)
+ 
+ 	c, err = v.StreamConnContext(ctx, c, metadata)
++	release(err)
+ 	if err != nil {
+ 		return nil, fmt.Errorf("%s connect error: %w", v.addr, err)
+ 	}
+@@ -577,7 +621,7 @@ func NewVless(option VlessOption) (*Vless, error) {
+ 	if err != nil {
+ 		return nil, err
+ 	}
+-	v.fragmentConfig, err = option.TLSFragment.Parse(v.realityConfig != nil)
++	v.fragmentConfig, err = option.TLSFragment.Parse()
+ 	if err != nil {
+ 		return nil, err
+ 	}
+@@ -678,6 +722,11 @@ func NewVless(option VlessOption) (*Vless, error) {
+ 		if reuseSettings == nil {
+ 			reuseSettings = &defaultXHTTPReuseSettings
+ 		}
++		if reuseSettings.MaxConnections == "" {
++			withCap := *reuseSettings
++			withCap.MaxConnections = defaultXHTTPMaxConnections
++			reuseSettings = &withCap
++		}
+ 		reuseCfg := &xhttp.ReuseConfig{
+ 			MaxConcurrency:   reuseSettings.MaxConcurrency,
+ 			MaxConnections:   reuseSettings.MaxConnections,
+@@ -717,7 +766,16 @@ func NewVless(option VlessOption) (*Vless, error) {
+ 		makeTransport := func() http.RoundTripper {
+ 			return xhttp.NewTransport(
+ 				func(ctx context.Context) (net.Conn, error) {
+-					return v.dialer.DialContext(ctx, "tcp", v.addr)
++					release, err := dialguard.Acquire(ctx, v.addr)
++					if err != nil {
++						return nil, err
++					}
++					c, err := v.dialer.DialContext(ctx, "tcp", v.addr)
++					if err != nil {
++						release(err)
++						return nil, err
++					}
++					return &guardedConn{Conn: c, release: release}, nil
+ 				},
+ 				func(ctx context.Context, raw net.Conn, isH2 bool) (net.Conn, error) {
+ 					// The transport's dial need not carry a request's deadline, and a
+@@ -726,7 +784,11 @@ func NewVless(option VlessOption) (*Vless, error) {
+ 					defer cancel()
+ 					v.pendingHandshakes.Add(1)
+ 					defer v.pendingHandshakes.Add(-1)
+-					return v.streamTLSConn(ctx, raw, isH2)
++					c, err := v.streamTLSConn(ctx, raw, isH2)
++					if guarded, ok := raw.(*guardedConn); ok {
++						guarded.release(err)
++					}
++					return c, err
+ 				},
+ 				func(ctx context.Context, cfg *quic.Config) (*quic.Conn, error) {
+ 					host, _, _ := net.SplitHostPort(v.addr)
+diff --git a/adapter/reality_stall_test.go b/adapter/reality_stall_test.go
+index 2725569..7eb9911 100644
+--- a/adapter/reality_stall_test.go
++++ b/adapter/reality_stall_test.go
+@@ -77,3 +77,47 @@ func TestURLTestReportsAStalledRealityHandshake(t *testing.T) {
+ 		})
+ 	}
+ }
++
++func TestAFailedDialPausesTheNextOne(t *testing.T) {
++	key, err := ecdh.X25519().GenerateKey(rand.Reader)
++	require.NoError(t, err)
++	for name, network := range map[string]string{"tcp": "", "xhttp": "xhttp"} {
++		t.Run(name, func(t *testing.T) {
++			listener, err := net.Listen("tcp", "127.0.0.1:0")
++			require.NoError(t, err)
++			addr := listener.Addr().(*net.TCPAddr)
++			listener.Close()
++			option := outbound.VlessOption{
++				Name:              "refused",
++				Server:            addr.IP.String(),
++				Port:              addr.Port,
++				UUID:              "b831381d-6324-4d53-ad4f-8cda48b30811",
++				TLS:               true,
++				ServerName:        "www.example.com",
++				ClientFingerprint: "safari",
++				Network:           network,
++				RealityOpts: outbound.RealityOptions{
++					PublicKey:             base64.RawURLEncoding.EncodeToString(key.PublicKey().Bytes()),
++					SupportX25519MLKEM768: true,
++				},
++			}
++			if network == "xhttp" {
++				option.XHTTPOpts = outbound.XHTTPOptions{Path: "/", Mode: "auto"}
++			}
++			vless, err := outbound.NewVless(option)
++			require.NoError(t, err)
++			proxy := adapter.NewProxy(vless)
++
++			ctx, cancel := context.WithTimeout(context.Background(), time.Second)
++			defer cancel()
++			_, err = proxy.URLTest(ctx, "https://www.gstatic.com/generate_204", nil)
++			require.Error(t, err)
++
++			start := time.Now()
++			_, err = proxy.URLTest(ctx, "https://www.gstatic.com/generate_204", nil)
++			var pause interface{ PauseRemaining() time.Duration }
++			require.True(t, errors.As(err, &pause), "got %v", err)
++			require.Less(t, time.Since(start), 100*time.Millisecond)
++		})
++	}
++}
+diff --git a/component/dialguard/guard.go b/component/dialguard/guard.go
+new file mode 100644
+index 0000000..bfa9c94
+--- /dev/null
++++ b/component/dialguard/guard.go
+@@ -0,0 +1,162 @@
++// Package dialguard paces new connections to one server address and port. A
++// provider filter that freezes a port lets TCP up and drops the ClientHello;
++// clients that answer with a burst of new connections keep it frozen, so a
++// failed attempt pauses the next one, longer each time.
++package dialguard
++
++import (
++	"context"
++	"errors"
++	"fmt"
++	"sync"
++	"sync/atomic"
++	"time"
++)
++
++const (
++	firstPause = 2 * time.Second
++	maxPause   = time.Minute
++)
++
++var (
++	minInterval atomic.Int64
++	guards      sync.Map
++	now         = time.Now
++)
++
++// SetMinInterval sets how far apart two new connections to one address and
++// port start; zero lets them start back to back.
++func SetMinInterval(interval time.Duration) {
++	if interval < 0 {
++		interval = 0
++	}
++	minInterval.Store(int64(interval))
++}
++
++// PauseError answers an attempt made while its address waits out a pause
++// after failed attempts.
++type PauseError struct {
++	Addr      string
++	Remaining time.Duration
++}
++
++func (e *PauseError) Error() string {
++	return fmt.Sprintf("%s: paused for %s after failed connection attempts", e.Addr, e.Remaining.Round(time.Second))
++}
++
++// PauseRemaining lets callers outside this module find the pause with
++// errors.As on an interface, without importing the type.
++func (e *PauseError) PauseRemaining() time.Duration {
++	return e.Remaining
++}
++
++type guard struct {
++	addr     string
++	slot     chan struct{}
++	mu       sync.Mutex
++	failures int
++	until    time.Time
++	started  time.Time
++}
++
++func of(addr string) *guard {
++	if g, ok := guards.Load(addr); ok {
++		return g.(*guard)
++	}
++	g, _ := guards.LoadOrStore(addr, &guard{addr: addr, slot: make(chan struct{}, 1)})
++	return g.(*guard)
++}
++
++// Acquire waits until a new connection to addr may start: no other one is
++// being established and the minimum interval since the last start has passed.
++// It fails at once with a PauseError while addr is paused. The caller reports
++// the outcome through release, nil for an established connection.
++func Acquire(ctx context.Context, addr string) (release func(err error), err error) {
++	g := of(addr)
++	if err := g.paused(); err != nil {
++		return nil, err
++	}
++	select {
++	case g.slot <- struct{}{}:
++	case <-ctx.Done():
++		return nil, ctx.Err()
++	}
++	if err := g.paused(); err != nil {
++		<-g.slot
++		return nil, err
++	}
++	if err := g.waitInterval(ctx); err != nil {
++		<-g.slot
++		return nil, err
++	}
++	var once sync.Once
++	return func(err error) {
++		once.Do(func() {
++			g.finish(ctx, err)
++			<-g.slot
++		})
++	}, nil
++}
++
++// Paused answers the pause addr waits out, or nil.
++func Paused(addr string) error {
++	g, ok := guards.Load(addr)
++	if !ok {
++		return nil
++	}
++	return g.(*guard).paused()
++}
++
++func (g *guard) paused() error {
++	g.mu.Lock()
++	defer g.mu.Unlock()
++	if remaining := g.until.Sub(now()); remaining > 0 {
++		return &PauseError{Addr: g.addr, Remaining: remaining}
++	}
++	return nil
++}
++
++func (g *guard) waitInterval(ctx context.Context) error {
++	g.mu.Lock()
++	wait := g.started.Add(time.Duration(minInterval.Load())).Sub(now())
++	g.mu.Unlock()
++	if wait > 0 {
++		timer := time.NewTimer(wait)
++		defer timer.Stop()
++		select {
++		case <-timer.C:
++		case <-ctx.Done():
++			return ctx.Err()
++		}
++	}
++	g.mu.Lock()
++	g.started = now()
++	g.mu.Unlock()
++	return nil
++}
++
++func (g *guard) finish(ctx context.Context, err error) {
++	g.mu.Lock()
++	defer g.mu.Unlock()
++	switch {
++	case err == nil:
++		g.failures = 0
++		g.until = time.Time{}
++	// The caller gave up, which says nothing about the server.
++	case errors.Is(err, context.Canceled) && ctx.Err() == context.Canceled:
++	default:
++		g.failures++
++		g.until = now().Add(pauseAfter(g.failures))
++	}
++}
++
++func pauseAfter(failures int) time.Duration {
++	pause := firstPause
++	for i := 1; i < failures && pause < maxPause; i++ {
++		pause *= 2
++	}
++	if pause > maxPause {
++		return maxPause
++	}
++	return pause
++}
+diff --git a/component/dialguard/guard_test.go b/component/dialguard/guard_test.go
+new file mode 100644
+index 0000000..033eeb7
+--- /dev/null
++++ b/component/dialguard/guard_test.go
+@@ -0,0 +1,106 @@
++package dialguard
++
++import (
++	"context"
++	"errors"
++	"testing"
++	"time"
++
++	"github.com/stretchr/testify/assert"
++	"github.com/stretchr/testify/require"
++)
++
++func useClock(t *testing.T) *time.Time {
++	clock := time.Unix(1_700_000_000, 0)
++	now = func() time.Time { return clock }
++	t.Cleanup(func() { now = time.Now })
++	return &clock
++}
++
++func TestPausesGrowAfterEachFailureUpToAMinute(t *testing.T) {
++	var pauses []time.Duration
++	for failures := 1; failures <= 8; failures++ {
++		pauses = append(pauses, pauseAfter(failures))
++	}
++	assert.Equal(t, []time.Duration{
++		2 * time.Second, 4 * time.Second, 8 * time.Second, 16 * time.Second,
++		32 * time.Second, time.Minute, time.Minute, time.Minute,
++	}, pauses)
++}
++
++func TestAFailedAttemptPausesTheAddressUntilASuccess(t *testing.T) {
++	clock := useClock(t)
++	addr := t.Name()
++
++	release, err := Acquire(context.Background(), addr)
++	require.NoError(t, err)
++	release(errors.New("i/o timeout"))
++
++	_, err = Acquire(context.Background(), addr)
++	var pause interface{ PauseRemaining() time.Duration }
++	require.True(t, errors.As(err, &pause), "got %v", err)
++	assert.Equal(t, 2*time.Second, pause.PauseRemaining())
++
++	*clock = clock.Add(2 * time.Second)
++	release, err = Acquire(context.Background(), addr)
++	require.NoError(t, err)
++	release(errors.New("i/o timeout"))
++	_, err = Acquire(context.Background(), addr)
++	require.True(t, errors.As(err, &pause))
++	assert.Equal(t, 4*time.Second, pause.PauseRemaining())
++
++	*clock = clock.Add(4 * time.Second)
++	release, err = Acquire(context.Background(), addr)
++	require.NoError(t, err)
++	release(nil)
++	release, err = Acquire(context.Background(), addr)
++	require.NoError(t, err, "a success clears the pause")
++	release(nil)
++}
++
++func TestACancelledAttemptDoesNotPause(t *testing.T) {
++	useClock(t)
++	addr := t.Name()
++	ctx, cancel := context.WithCancel(context.Background())
++
++	release, err := Acquire(ctx, addr)
++	require.NoError(t, err)
++	cancel()
++	release(context.Canceled)
++
++	release, err = Acquire(context.Background(), addr)
++	require.NoError(t, err)
++	release(nil)
++}
++
++func TestOneConnectionToAnAddressIsEstablishedAtATime(t *testing.T) {
++	addr := t.Name()
++	release, err := Acquire(context.Background(), addr)
++	require.NoError(t, err)
++
++	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
++	defer cancel()
++	_, err = Acquire(ctx, addr)
++	assert.ErrorIs(t, err, context.DeadlineExceeded)
++
++	release(nil)
++	release, err = Acquire(context.Background(), addr)
++	require.NoError(t, err)
++	release(nil)
++}
++
++func TestNewConnectionsStartTheMinimumIntervalApart(t *testing.T) {
++	SetMinInterval(80 * time.Millisecond)
++	t.Cleanup(func() { SetMinInterval(0) })
++	addr := t.Name()
++
++	release, err := Acquire(context.Background(), addr)
++	require.NoError(t, err)
++	release(nil)
++	start := time.Now()
++	release, err = Acquire(context.Background(), addr)
++	require.NoError(t, err)
++	release(nil)
++
++	assert.GreaterOrEqual(t, time.Since(start), 70*time.Millisecond)
++}
+diff --git a/component/tls/fragment.go b/component/tls/fragment.go
+index e908a6c..6c8c27f 100644
+--- a/component/tls/fragment.go
++++ b/component/tls/fragment.go
+@@ -33,6 +33,33 @@ type FragmentConfig struct {
+ 	MaxInterval time.Duration
+ }
+ 
++// The app-wide mode for profiles that set no tls-fragment of their own.
++var defaultFragment atomic.Pointer[FragmentConfig]
++
++// SetDefaultFragmentMode takes "off", "block" for every record in one write,
++// or "packets" for each record in a packet of its own, 1 ms apart; anything
++// else is off.
++func SetDefaultFragmentMode(mode string) {
++	var config *FragmentConfig
++	switch mode {
++	case "block":
++		config = &FragmentConfig{MinLength: 100, MaxLength: 200}
++	case "packets":
++		config = &FragmentConfig{
++			MinLength:   100,
++			MaxLength:   200,
++			MinInterval: time.Millisecond,
++			MaxInterval: time.Millisecond,
++		}
++	}
++	defaultFragment.Store(config)
++}
++
++// DefaultFragmentConfig answers nil while the app-wide mode is off.
++func DefaultFragmentConfig() *FragmentConfig {
++	return defaultFragment.Load()
++}
++
+ func ParseFragmentConfig(packets, length, interval string) (*FragmentConfig, error) {
+ 	if packets != "" && packets != "tlshello" {
+ 		return nil, fmt.Errorf("tls-fragment: unsupported packets %q, only tlshello", packets)
+diff --git a/component/tls/fragment_test.go b/component/tls/fragment_test.go
+index fc3fc91..12a85c7 100644
+--- a/component/tls/fragment_test.go
++++ b/component/tls/fragment_test.go
+@@ -136,3 +136,16 @@ func TestParseFragmentConfig(t *testing.T) {
+ 		assert.Error(t, err, args)
+ 	}
+ }
++
++func TestTheAppWideFragmentModeChangesWithoutARestart(t *testing.T) {
++	t.Cleanup(func() { SetDefaultFragmentMode("off") })
++
++	SetDefaultFragmentMode("block")
++	assert.Equal(t, &FragmentConfig{MinLength: 100, MaxLength: 200}, DefaultFragmentConfig())
++
++	SetDefaultFragmentMode("packets")
++	assert.Equal(t, time.Millisecond, DefaultFragmentConfig().MaxInterval)
++
++	SetDefaultFragmentMode("off")
++	assert.Nil(t, DefaultFragmentConfig())
++}
+diff --git a/transport/xhttp/reuse.go b/transport/xhttp/reuse.go
+index 624ea72..51f0faa 100644
+--- a/transport/xhttp/reuse.go
++++ b/transport/xhttp/reuse.go
+@@ -161,6 +161,19 @@ func (m *ReuseManager) pickLocked() *reuseEntry {
+ 	return best
+ }
+ 
++func (m *ReuseManager) leastLoadedLocked() *reuseEntry {
++	var best *reuseEntry
++	for _, entry := range m.entries {
++		if entry.isClosed() {
++			continue
++		}
++		if best == nil || entry.openUsage.Load() < best.openUsage.Load() {
++			best = entry
++		}
++	}
++	return best
++}
++
+ func (m *ReuseManager) shouldCreateLocked() bool {
+ 	if len(m.entries) == 0 {
+ 		return true
+@@ -202,6 +215,11 @@ func (m *ReuseManager) GetTransport() http.RoundTripper {
+ 	if !m.shouldCreateLocked() {
+ 		entry = m.pickLocked()
+ 	}
++	// max-connections is a hard cap: once every connection is spent or full,
++	// streams wait in the least loaded one instead of opening another.
++	if entry == nil && m.maxConnections > 0 && len(m.entries) >= m.maxConnections {
++		entry = m.leastLoadedLocked()
++	}
+ 	reused := entry != nil
+ 
+ 	if entry == nil {
+diff --git a/transport/xhttp/reuse_test.go b/transport/xhttp/reuse_test.go
+index eca033c..8ba0886 100644
+--- a/transport/xhttp/reuse_test.go
++++ b/transport/xhttp/reuse_test.go
+@@ -90,8 +90,12 @@ func TestManagerRespectMaxConnections(t *testing.T) {
+ 		t.Fatal("expected the fourth transport to be reused")
+ 	}
+ 
+-	if id5 == id1 || id5 == id2 {
+-		t.Fatal("expected the fifth transport to be new")
++	if id5 != id1 && id5 != id2 {
++		t.Fatal("expected the fifth transport to wait in an open connection")
++	}
++
++	if created.Load() != 2 {
++		t.Fatalf("expected 2 connections, got %d", created.Load())
+ 	}
+ 
+ 	transport1.Close()
+-- 
+2.55.0
+
