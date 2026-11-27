@@ -4416,6 +4416,54 @@ abstract class AppLocalizations {
   /// **'No reply'**
   String get helloStalled;
 
+  /// No description provided for @tlsFragmentMode.
+  ///
+  /// In en, this message translates to:
+  /// **'TLS hello splitting'**
+  String get tlsFragmentMode;
+
+  /// No description provided for @tlsFragmentModeDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Splits the TLS ClientHello so provider filters do not recognise it'**
+  String get tlsFragmentModeDesc;
+
+  /// No description provided for @tlsFragmentOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get tlsFragmentOff;
+
+  /// No description provided for @tlsFragmentBlock.
+  ///
+  /// In en, this message translates to:
+  /// **'In one block'**
+  String get tlsFragmentBlock;
+
+  /// No description provided for @tlsFragmentPackets.
+  ///
+  /// In en, this message translates to:
+  /// **'Separate packets'**
+  String get tlsFragmentPackets;
+
+  /// No description provided for @newConnectionInterval.
+  ///
+  /// In en, this message translates to:
+  /// **'New connection interval'**
+  String get newConnectionInterval;
+
+  /// No description provided for @newConnectionIntervalDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Gap between new connections to one server'**
+  String get newConnectionIntervalDesc;
+
+  /// No description provided for @delayPaused.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused {seconds}s'**
+  String delayPaused(int seconds);
+
   /// No description provided for @invalidSubRule.
   ///
   /// In en, this message translates to:

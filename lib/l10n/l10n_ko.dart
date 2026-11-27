@@ -2333,6 +2333,32 @@ class AppLocalizationsKo extends AppLocalizations {
   String get helloStalled => '응답 없음';
 
   @override
+  String get tlsFragmentMode => 'TLS 헬로 분할';
+
+  @override
+  String get tlsFragmentModeDesc => 'TLS ClientHello를 나눠 통신사 필터가 알아보지 못하게 합니다';
+
+  @override
+  String get tlsFragmentOff => '끄기';
+
+  @override
+  String get tlsFragmentBlock => '한 번에';
+
+  @override
+  String get tlsFragmentPackets => '개별 패킷';
+
+  @override
+  String get newConnectionInterval => '새 연결 간격';
+
+  @override
+  String get newConnectionIntervalDesc => '같은 서버로 여는 새 연결 사이의 간격';
+
+  @override
+  String delayPaused(int seconds) {
+    return '일시 중지 $seconds초';
+  }
+
+  @override
   String invalidSubRule(Object subRule) {
     return '올바르지 않은 SUB_RULE: $subRule';
   }

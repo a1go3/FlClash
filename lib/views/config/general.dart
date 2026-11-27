@@ -50,6 +50,49 @@ class DelayTestTimeoutItem extends ConsumerWidget {
   }
 }
 
+class TlsFragmentModeItem extends ConsumerWidget {
+  const TlsFragmentModeItem({super.key});
+
+  @override
+  Widget build(BuildContext context, ref) {
+    final appLocalizations = context.appLocalizations;
+    return ConfigOptionsItem<TlsFragmentMode>(
+      title: (l) => l.tlsFragmentMode,
+      subtitle: (l) => l.tlsFragmentModeDesc,
+      options: TlsFragmentMode.values,
+      textBuilder: (mode) => switch (mode) {
+        TlsFragmentMode.off => appLocalizations.tlsFragmentOff,
+        TlsFragmentMode.block => appLocalizations.tlsFragmentBlock,
+        TlsFragmentMode.packets => appLocalizations.tlsFragmentPackets,
+      },
+      selector: appSettingProvider.select((state) => state.tlsFragmentMode),
+      onChanged: (ref, value) => ref
+          .read(appSettingProvider.notifier)
+          .update((state) => state.copyWith(tlsFragmentMode: value)),
+    );
+  }
+}
+
+class NewConnectionIntervalItem extends ConsumerWidget {
+  const NewConnectionIntervalItem({super.key});
+
+  @override
+  Widget build(BuildContext context, ref) {
+    return ConfigOptionsItem<int>(
+      title: (l) => l.newConnectionInterval,
+      subtitle: (l) => l.newConnectionIntervalDesc,
+      options: newConnectionIntervalOptions,
+      textBuilder: (value) => '$value ms',
+      selector: appSettingProvider.select(
+        (state) => state.newConnectionInterval,
+      ),
+      onChanged: (ref, value) => ref
+          .read(appSettingProvider.notifier)
+          .update((state) => state.copyWith(newConnectionInterval: value)),
+    );
+  }
+}
+
 class PortItem extends ConsumerWidget {
   const PortItem({super.key});
 
@@ -313,6 +356,8 @@ class GeneralView extends ConsumerWidget {
   List<Widget> _connectionItems() {
     return [
       const DelayTestTimeoutItem(),
+      const TlsFragmentModeItem(),
+      const NewConnectionIntervalItem(),
       _clashToggle(
         title: (l) => l.alwaysFindProcess,
         select: (state) => state.findProcessMode == FindProcessMode.always,

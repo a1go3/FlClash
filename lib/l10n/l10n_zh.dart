@@ -2268,6 +2268,32 @@ class AppLocalizationsZh extends AppLocalizations {
   String get helloStalled => '无响应';
 
   @override
+  String get tlsFragmentMode => 'TLS 握手分片';
+
+  @override
+  String get tlsFragmentModeDesc => '拆分 TLS ClientHello，使运营商过滤器无法识别';
+
+  @override
+  String get tlsFragmentOff => '关闭';
+
+  @override
+  String get tlsFragmentBlock => '单次发送';
+
+  @override
+  String get tlsFragmentPackets => '分包发送';
+
+  @override
+  String get newConnectionInterval => '新连接间隔';
+
+  @override
+  String get newConnectionIntervalDesc => '同一服务器的新连接之间的间隔';
+
+  @override
+  String delayPaused(int seconds) {
+    return '暂停 $seconds 秒';
+  }
+
+  @override
   String invalidSubRule(Object subRule) {
     return '$subRule 是一个无效的SUB_RULE';
   }

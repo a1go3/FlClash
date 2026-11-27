@@ -30,6 +30,8 @@ void main() {
         'skip-cert-verify': false,
         'delay-test-timeout': defaultDelayTestTimeout,
         'mitm-capture': false,
+        'tls-fragment-mode': 'off',
+        'new-connection-interval': defaultNewConnectionInterval,
       });
     });
   });

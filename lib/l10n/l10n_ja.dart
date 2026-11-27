@@ -2286,6 +2286,32 @@ class AppLocalizationsJa extends AppLocalizations {
   String get helloStalled => '応答なし';
 
   @override
+  String get tlsFragmentMode => 'TLS ハロー分割';
+
+  @override
+  String get tlsFragmentModeDesc => 'TLS ClientHello を分割し、プロバイダーのフィルターに識別させません';
+
+  @override
+  String get tlsFragmentOff => 'オフ';
+
+  @override
+  String get tlsFragmentBlock => '一括送信';
+
+  @override
+  String get tlsFragmentPackets => '個別パケット';
+
+  @override
+  String get newConnectionInterval => '新規接続の間隔';
+
+  @override
+  String get newConnectionIntervalDesc => '同じサーバーへの新規接続の間隔';
+
+  @override
+  String delayPaused(int seconds) {
+    return '一時停止 $seconds 秒';
+  }
+
+  @override
   String invalidSubRule(Object subRule) {
     return '$subRule は無効な SUB_RULE です';
   }

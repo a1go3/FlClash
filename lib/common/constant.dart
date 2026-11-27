@@ -66,6 +66,14 @@ const delayTestGuardDuration = Duration(seconds: 30);
 const delayTimedOutValue = -1;
 const delayHelloStalledValue = -3;
 
+/// The Core answers a test made while the server waits out a pause after
+/// failed connections as this value minus the seconds left.
+const delayPausedBase = -1000;
+
+const newConnectionIntervalOptions = [0, 100, 300, 500, 1000];
+
+const defaultNewConnectionInterval = 300;
+
 const probeTimeoutDuration = Duration(seconds: 10);
 
 /// The window a checked move opens, whose later moves are checked together

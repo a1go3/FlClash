@@ -3,6 +3,7 @@ package core
 import (
 	"context"
 	"errors"
+	"math"
 	"slices"
 	"sync/atomic"
 	"time"
@@ -45,6 +46,9 @@ const (
 	delayTimedOut     int32 = -1
 	delayFailed       int32 = -2
 	delayHelloStalled int32 = -3
+	// A test made during a pause after failed connections answers this minus
+	// the seconds left, so the app shows the pause instead of a failure.
+	delayPausedBase int32 = -1000
 )
 
 func delayValue(delay uint16, timedOut bool) int32 {
@@ -106,6 +110,9 @@ func handleTestDelay(params *TestDelayParams) *Delay {
 	if isHelloStall(err) {
 		result.Value = delayHelloStalled
 	}
+	if remaining, ok := pauseRemaining(err); ok {
+		result.Value = delayPausedBase - int32(math.Ceil(remaining.Seconds()))
+	}
 	return result
 }
 
@@ -137,4 +144,12 @@ func configuredTestTimeout(name, url string) (time.Duration, bool) {
 func isHelloStall(err error) bool {
 	var stall interface{ HandshakeStalled() bool }
 	return errors.As(err, &stall) && stall.HandshakeStalled()
+}
+
+func pauseRemaining(err error) (time.Duration, bool) {
+	var pause interface{ PauseRemaining() time.Duration }
+	if !errors.As(err, &pause) {
+		return 0, false
+	}
+	return pause.PauseRemaining(), true
 }

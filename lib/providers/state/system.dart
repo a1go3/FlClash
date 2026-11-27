@@ -23,11 +23,18 @@ CoreOptions coreOptions(Ref ref) {
       (state) => (testUrl: state.testUrl, mitmCapture: state.mitm.capture),
     ),
   );
-  final (:checkCertificate, :delayTestTimeout) = ref.watch(
+  final (
+    :checkCertificate,
+    :delayTestTimeout,
+    :tlsFragmentMode,
+    :newConnectionInterval,
+  ) = ref.watch(
     appSettingProvider.select(
       (state) => (
         checkCertificate: state.checkCertificate,
         delayTestTimeout: state.delayTestTimeout,
+        tlsFragmentMode: state.tlsFragmentMode,
+        newConnectionInterval: state.newConnectionInterval,
       ),
     ),
   );
@@ -36,6 +43,8 @@ CoreOptions coreOptions(Ref ref) {
     skipCertVerify: !checkCertificate,
     delayTestTimeout: delayTestTimeout,
     mitmCapture: rsFeature && mitmCapture,
+    tlsFragmentMode: tlsFragmentMode,
+    newConnectionInterval: newConnectionInterval,
   );
 }
 

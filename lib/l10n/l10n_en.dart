@@ -2396,6 +2396,34 @@ class AppLocalizationsEn extends AppLocalizations {
   String get helloStalled => 'No reply';
 
   @override
+  String get tlsFragmentMode => 'TLS hello splitting';
+
+  @override
+  String get tlsFragmentModeDesc =>
+      'Splits the TLS ClientHello so provider filters do not recognise it';
+
+  @override
+  String get tlsFragmentOff => 'Off';
+
+  @override
+  String get tlsFragmentBlock => 'In one block';
+
+  @override
+  String get tlsFragmentPackets => 'Separate packets';
+
+  @override
+  String get newConnectionInterval => 'New connection interval';
+
+  @override
+  String get newConnectionIntervalDesc =>
+      'Gap between new connections to one server';
+
+  @override
+  String delayPaused(int seconds) {
+    return 'Paused ${seconds}s';
+  }
+
+  @override
   String invalidSubRule(Object subRule) {
     return '$subRule is an invalid SUB_RULE';
   }

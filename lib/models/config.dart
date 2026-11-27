@@ -276,6 +276,8 @@ abstract class AppSettingProps with _$AppSettingProps {
     @Default(false) bool openLogs,
     @Default(true) bool closeConnections,
     @Default(defaultDelayTestTimeout) int delayTestTimeout,
+    @Default(TlsFragmentMode.off) TlsFragmentMode tlsFragmentMode,
+    @Default(defaultNewConnectionInterval) int newConnectionInterval,
     @Default(TabAnimation.fade)
     @JsonKey(readValue: _readTabAnimation)
     TabAnimation tabAnimation,

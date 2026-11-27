@@ -4,6 +4,7 @@ import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/app.dart';
 import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/providers/database.dart';
+import 'package:fl_clash/providers/state.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/views/config/general.dart';
 import 'package:flutter/widgets.dart';
@@ -59,6 +60,28 @@ void main() {
     expect(find.text(l.checkCertificateDesc), findsOneWidget);
     expect(find.text(l.autoCheckUpdate), findsNothing);
     expect(find.text(l.updateChannel), findsNothing);
+  });
+
+  testWidgets('the TLS hello splitting mode reaches the Core options', (
+    tester,
+  ) async {
+    await pumpGeneralView(tester);
+    final l = currentAppLocalizations;
+    expect(find.text(l.tlsFragmentOff), findsOneWidget);
+
+    await tester.tap(find.text(l.tlsFragmentMode));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l.tlsFragmentBlock).last);
+    await tester.pumpAndSettle();
+
+    expect(
+      container.read(appSettingProvider).tlsFragmentMode,
+      TlsFragmentMode.block,
+    );
+    expect(
+      container.read(coreOptionsProvider).tlsFragmentMode,
+      TlsFragmentMode.block,
+    );
   });
 
   testWidgets('lists no override until one is added', (tester) async {

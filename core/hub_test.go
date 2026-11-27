@@ -260,6 +260,22 @@ func TestIsHelloStall(t *testing.T) {
 	}
 }
 
+type pauseError struct{}
+
+func (pauseError) Error() string { return "paused" }
+
+func (pauseError) PauseRemaining() time.Duration { return 1500 * time.Millisecond }
+
+func TestPauseRemaining(t *testing.T) {
+	remaining, ok := pauseRemaining(fmt.Errorf("connect error: %w", pauseError{}))
+	if !ok || remaining != 1500*time.Millisecond {
+		t.Errorf("pauseRemaining = %v, %v", remaining, ok)
+	}
+	if _, ok := pauseRemaining(errors.New("refused")); ok {
+		t.Error("an error without a pause reads as one")
+	}
+}
+
 func TestDelayValue(t *testing.T) {
 	tests := []struct {
 		delay    uint16

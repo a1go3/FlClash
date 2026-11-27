@@ -27,6 +27,15 @@ _CoreOptions _$CoreOptionsFromJson(Map<String, dynamic> json) => _CoreOptions(
   delayTestTimeout:
       (json['delay-test-timeout'] as num?)?.toInt() ?? defaultDelayTestTimeout,
   mitmCapture: json['mitm-capture'] as bool? ?? false,
+  tlsFragmentMode:
+      $enumDecodeNullable(
+        _$TlsFragmentModeEnumMap,
+        json['tls-fragment-mode'],
+      ) ??
+      TlsFragmentMode.off,
+  newConnectionInterval:
+      (json['new-connection-interval'] as num?)?.toInt() ??
+      defaultNewConnectionInterval,
 );
 
 Map<String, dynamic> _$CoreOptionsToJson(_CoreOptions instance) =>
@@ -35,7 +44,15 @@ Map<String, dynamic> _$CoreOptionsToJson(_CoreOptions instance) =>
       'skip-cert-verify': instance.skipCertVerify,
       'delay-test-timeout': instance.delayTestTimeout,
       'mitm-capture': instance.mitmCapture,
+      'tls-fragment-mode': _$TlsFragmentModeEnumMap[instance.tlsFragmentMode]!,
+      'new-connection-interval': instance.newConnectionInterval,
     };
+
+const _$TlsFragmentModeEnumMap = {
+  TlsFragmentMode.off: 'off',
+  TlsFragmentMode.block: 'block',
+  TlsFragmentMode.packets: 'packets',
+};
 
 _SetupBase _$SetupBaseFromJson(Map<String, dynamic> json) => _SetupBase(
   path: json['path'] as String,

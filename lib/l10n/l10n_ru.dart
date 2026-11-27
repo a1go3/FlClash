@@ -2402,6 +2402,34 @@ class AppLocalizationsRu extends AppLocalizations {
   String get helloStalled => 'Нет ответа';
 
   @override
+  String get tlsFragmentMode => 'Нарезка приветствия TLS';
+
+  @override
+  String get tlsFragmentModeDesc =>
+      'Разбивает приветствие TLS на части, чтобы фильтры провайдера его не узнавали';
+
+  @override
+  String get tlsFragmentOff => 'Выключена';
+
+  @override
+  String get tlsFragmentBlock => 'Одним блоком';
+
+  @override
+  String get tlsFragmentPackets => 'Отдельными пакетами';
+
+  @override
+  String get newConnectionInterval => 'Интервал между новыми соединениями';
+
+  @override
+  String get newConnectionIntervalDesc =>
+      'Пауза между новыми соединениями с одним сервером';
+
+  @override
+  String delayPaused(int seconds) {
+    return 'Пауза $seconds с';
+  }
+
+  @override
   String invalidSubRule(Object subRule) {
     return '$subRule — недопустимый SUB_RULE';
   }

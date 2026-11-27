@@ -31,6 +31,12 @@ _AppSettingProps _$AppSettingPropsFromJson(
   closeConnections: json['closeConnections'] as bool? ?? true,
   delayTestTimeout:
       (json['delayTestTimeout'] as num?)?.toInt() ?? defaultDelayTestTimeout,
+  tlsFragmentMode:
+      $enumDecodeNullable(_$TlsFragmentModeEnumMap, json['tlsFragmentMode']) ??
+      TlsFragmentMode.off,
+  newConnectionInterval:
+      (json['newConnectionInterval'] as num?)?.toInt() ??
+      defaultNewConnectionInterval,
   tabAnimation:
       $enumDecodeNullable(
         _$TabAnimationEnumMap,
@@ -106,6 +112,8 @@ Map<String, dynamic> _$AppSettingPropsToJson(_AppSettingProps instance) =>
       'openLogs': instance.openLogs,
       'closeConnections': instance.closeConnections,
       'delayTestTimeout': instance.delayTestTimeout,
+      'tlsFragmentMode': _$TlsFragmentModeEnumMap[instance.tlsFragmentMode]!,
+      'newConnectionInterval': instance.newConnectionInterval,
       'tabAnimation': _$TabAnimationEnumMap[instance.tabAnimation]!,
       'floatingNavigationBar': instance.floatingNavigationBar,
       'autoCheckUpdate': instance.autoCheckUpdate,
@@ -128,6 +136,12 @@ Map<String, dynamic> _$AppSettingPropsToJson(_AppSettingProps instance) =>
       'disabledServices': instance.disabledServices,
       'tableColumnWidths': instance.tableColumnWidths,
     };
+
+const _$TlsFragmentModeEnumMap = {
+  TlsFragmentMode.off: 'off',
+  TlsFragmentMode.block: 'block',
+  TlsFragmentMode.packets: 'packets',
+};
 
 const _$TabAnimationEnumMap = {
   TabAnimation.slide: 'slide',

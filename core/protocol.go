@@ -131,6 +131,10 @@ type CoreOptions struct {
 	// keeps the timeout in force.
 	DelayTestTimeout int64 `json:"delay-test-timeout"`
 	MITMCapture      bool  `json:"mitm-capture"`
+	// off, block or packets, for profiles without their own tls-fragment.
+	TLSFragmentMode string `json:"tls-fragment-mode"`
+	// In milliseconds between two new connections to one server address and port.
+	NewConnectionInterval int64 `json:"new-connection-interval"`
 }
 
 type SetupBase struct {

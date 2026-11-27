@@ -2428,6 +2428,34 @@ class AppLocalizationsFr extends AppLocalizations {
   String get helloStalled => 'Pas de réponse';
 
   @override
+  String get tlsFragmentMode => 'Fragmentation du hello TLS';
+
+  @override
+  String get tlsFragmentModeDesc =>
+      'Découpe le ClientHello TLS pour que les filtres du fournisseur ne le reconnaissent pas';
+
+  @override
+  String get tlsFragmentOff => 'Désactivée';
+
+  @override
+  String get tlsFragmentBlock => 'En un seul bloc';
+
+  @override
+  String get tlsFragmentPackets => 'Paquets séparés';
+
+  @override
+  String get newConnectionInterval => 'Intervalle entre nouvelles connexions';
+
+  @override
+  String get newConnectionIntervalDesc =>
+      'Écart entre deux nouvelles connexions vers un même serveur';
+
+  @override
+  String delayPaused(int seconds) {
+    return 'Pause $seconds s';
+  }
+
+  @override
   String invalidSubRule(Object subRule) {
     return '$subRule n’est pas un SUB_RULE valide';
   }

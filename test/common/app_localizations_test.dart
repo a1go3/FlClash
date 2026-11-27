@@ -265,4 +265,11 @@ void main() {
       );
     });
   });
+
+  test('a failed delay test names why it failed', () {
+    expect(delayFailureText(-1, appLocalizations), 'Timeout');
+    expect(delayFailureText(-2, appLocalizations), 'Failed');
+    expect(delayFailureText(-3, appLocalizations), 'No reply');
+    expect(delayFailureText(-1032, appLocalizations), 'Paused 32s');
+  });
 }
