@@ -1,8 +1,6 @@
 name: upstream release
 
-# Releases go out by hand once fork changes have piled up; building on every
-# patch change or upstream release ran up enough Actions usage for GitHub to
-# pause the fork's workflows.
+# By hand once changes pile up: automatic builds got the workflows paused.
 on:
   workflow_dispatch:
     inputs:
@@ -34,9 +32,7 @@ jobs:
         with:
           sparse-checkout: .github/fork
 
-      # The patches are written against one upstream tag, so a release builds
-      # that tag, not upstream's latest; moving to a new tag is an edit of the
-      # file together with the patches ported to it.
+      # The patches target the pinned tag, not upstream's latest.
       - name: Find the upstream release
         id: check
         env:
@@ -193,9 +189,7 @@ jobs:
             -e "s|{{UPSTREAM_RELEASE}}|https://github.com/$UPSTREAM/releases/tag/$TAG|g" \
             .github/fork/release-notes.md > notes.md
           gh release delete "$release" -R "$GITHUB_REPOSITORY" --cleanup-tag --yes 2> /dev/null || true
-          # A new tag on a commit whose workflow files differ from the branch
-          # head needs the workflows permission this token lacks, which a push
-          # during the build causes; the branch head always passes.
+          # Tagging an older commit with other workflow files needs a permission this token lacks.
           gh release create "$release" ./dist/* \
             -R "$GITHUB_REPOSITORY" \
             --target "${{ github.ref_name }}" \

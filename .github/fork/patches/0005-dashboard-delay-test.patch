@@ -1,4 +1,4 @@
-From 0da012a887fd1df909e85bd9d80eb387b63d42f8 Mon Sep 17 00:00:00 2001
+From 1c64af34abf265a1ed6d4ad89913667b19566a0b Mon Sep 17 00:00:00 2001
 From: a1go3 <116062404+a1go3@users.noreply.github.com>
 Date: Fri, 27 Nov 2026 21:41:10 +0300
 Subject: [PATCH] feat(dashboard): test proxy group delays from the proxy

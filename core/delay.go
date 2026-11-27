@@ -46,9 +46,7 @@ const (
 	delayTimedOut     int32 = -1
 	delayFailed       int32 = -2
 	delayHelloStalled int32 = -3
-	// A test made during a pause after failed connections answers this minus
-	// the seconds left, so the app shows the pause instead of a failure.
-	delayPausedBase int32 = -1000
+	delayPausedBase   int32 = -1000
 )
 
 func delayValue(delay uint16, timedOut bool) int32 {
@@ -139,8 +137,7 @@ func configuredTestTimeout(name, url string) (time.Duration, bool) {
 	return longest, longest > 0
 }
 
-// The fork's core patch marks a REALITY ClientHello that got no answer; matching
-// the method rather than the type keeps this building against a stock core.
+// Matching the method rather than the fork's error type keeps a stock core building.
 func isHelloStall(err error) bool {
 	var stall interface{ HandshakeStalled() bool }
 	return errors.As(err, &stall) && stall.HandshakeStalled()

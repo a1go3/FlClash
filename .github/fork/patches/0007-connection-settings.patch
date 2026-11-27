@@ -1,4 +1,4 @@
-From 434e2c812da76466e80f6dcc139025c06eedf9ce Mon Sep 17 00:00:00 2001
+From 8a83f0a181b800751a135a059e8c156f72b5d5f3 Mon Sep 17 00:00:00 2001
 From: a1go3 <116062404+a1go3@users.noreply.github.com>
 Date: Fri, 27 Nov 2026 22:04:20 +0300
 Subject: [PATCH] feat(network): set ClientHello splitting and connection
@@ -16,7 +16,7 @@ Changelog: Connection settings for TLS hello splitting and the interval between 
  arb/intl_ru.arb                          |  8 ++++
  arb/intl_zh.arb                          |  8 ++++
  core/config.go                           |  5 +++
- core/delay.go                            | 15 ++++++++
+ core/delay.go                            | 13 +++++++
  core/hub_test.go                         | 16 ++++++++
  core/protocol.go                         |  4 ++
  lib/common/app_localizations.dart        |  1 +
@@ -44,7 +44,7 @@ Changelog: Connection settings for TLS hello splitting and the interval between 
  test/models/config_test.dart             |  2 +
  test/models/core_test.dart               |  2 +
  test/views/general_config_test.dart      | 23 ++++++++++++
- 36 files changed, 529 insertions(+), 42 deletions(-)
+ 36 files changed, 527 insertions(+), 42 deletions(-)
 
 diff --git a/arb/intl_en.arb b/arb/intl_en.arb
 index 8bfb8132..eff92b0c 100644
@@ -212,7 +212,7 @@ index bfd201ff..a347af30 100644
  
  func patchTun(target *LC.Tun, params *tunSchema) {
 diff --git a/core/delay.go b/core/delay.go
-index 965a5d2a..3b769e4b 100644
+index 899eb797..cd7909a8 100644
 --- a/core/delay.go
 +++ b/core/delay.go
 @@ -3,6 +3,7 @@ package core
@@ -223,17 +223,15 @@ index 965a5d2a..3b769e4b 100644
  	"slices"
  	"sync/atomic"
  	"time"
-@@ -45,6 +46,9 @@ const (
+@@ -45,6 +46,7 @@ const (
  	delayTimedOut     int32 = -1
  	delayFailed       int32 = -2
  	delayHelloStalled int32 = -3
-+	// A test made during a pause after failed connections answers this minus
-+	// the seconds left, so the app shows the pause instead of a failure.
-+	delayPausedBase int32 = -1000
++	delayPausedBase   int32 = -1000
  )
  
  func delayValue(delay uint16, timedOut bool) int32 {
-@@ -106,6 +110,9 @@ func handleTestDelay(params *TestDelayParams) *Delay {
+@@ -106,6 +108,9 @@ func handleTestDelay(params *TestDelayParams) *Delay {
  	if isHelloStall(err) {
  		result.Value = delayHelloStalled
  	}
@@ -243,7 +241,7 @@ index 965a5d2a..3b769e4b 100644
  	return result
  }
  
-@@ -138,3 +145,11 @@ func isHelloStall(err error) bool {
+@@ -137,3 +142,11 @@ func isHelloStall(err error) bool {
  	var stall interface{ HandshakeStalled() bool }
  	return errors.As(err, &stall) && stall.HandshakeStalled()
  }

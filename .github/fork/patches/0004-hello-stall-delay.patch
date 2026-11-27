@@ -1,4 +1,4 @@
-From 66c0a1ab968aa6b3d444682f07ea24c3ac6b48da Mon Sep 17 00:00:00 2001
+From 1b1a48cb78b08b7fc4d7b412e30749ab44c5c8c4 Mon Sep 17 00:00:00 2001
 From: a1go3 <116062404+a1go3@users.noreply.github.com>
 Date: Fri, 27 Nov 2026 21:39:01 +0300
 Subject: [PATCH] feat(proxies): tell a ClientHello nobody answered apart from
@@ -15,7 +15,7 @@ Changelog: Delay tests show "No reply" when the server never answered the TLS he
  arb/intl_ko.arb                   |  1 +
  arb/intl_ru.arb                   |  1 +
  arb/intl_zh.arb                   |  1 +
- core/delay.go                     | 16 ++++++++++++++--
+ core/delay.go                     | 15 +++++++++++++--
  core/hub_test.go                  | 15 +++++++++++++++
  lib/common/app_localizations.dart |  8 +++++---
  lib/common/constant.dart          |  1 +
@@ -27,7 +27,7 @@ Changelog: Delay tests show "No reply" when the server never answered the TLS he
  lib/l10n/l10n_ko.dart             |  3 +++
  lib/l10n/l10n_ru.dart             |  3 +++
  lib/l10n/l10n_zh.dart             |  3 +++
- 19 files changed, 69 insertions(+), 5 deletions(-)
+ 19 files changed, 68 insertions(+), 5 deletions(-)
 
 diff --git a/arb/intl_en.arb b/arb/intl_en.arb
 index 0e46608c..8bfb8132 100644
@@ -114,7 +114,7 @@ index fc7d51a7..01e19e39 100644
    "invalidPolicy": "{target} 是一个无效的策略",
    "invalidProxyProvider": "{providerName} 是一个无效的代理集",
 diff --git a/core/delay.go b/core/delay.go
-index b0688384..965a5d2a 100644
+index b0688384..899eb797 100644
 --- a/core/delay.go
 +++ b/core/delay.go
 @@ -2,6 +2,7 @@ package core
@@ -147,13 +147,12 @@ index b0688384..965a5d2a 100644
  	return result
  }
  
-@@ -126,3 +131,10 @@ func configuredTestTimeout(name, url string) (time.Duration, bool) {
+@@ -126,3 +131,9 @@ func configuredTestTimeout(name, url string) (time.Duration, bool) {
  	}
  	return longest, longest > 0
  }
 +
-+// The fork's core patch marks a REALITY ClientHello that got no answer; matching
-+// the method rather than the type keeps this building against a stock core.
++// Matching the method rather than the fork's error type keeps a stock core building.
 +func isHelloStall(err error) bool {
 +	var stall interface{ HandshakeStalled() bool }
 +	return errors.As(err, &stall) && stall.HandshakeStalled()

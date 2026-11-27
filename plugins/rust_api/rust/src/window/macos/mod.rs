@@ -111,8 +111,7 @@ define_class!(
             let active = &*notification.name() == unsafe { NSApplicationWillBecomeActiveNotification };
             STATE.with(|state| {
                 state.active.set(active);
-                // App deactivation rather than resignKey, so the app's own
-                // open and save panels do not dismiss the attached window.
+                // Not resignKey, which the app's own open and save panels trigger.
                 if !active && state.attached_origin.get().is_some() {
                     state.order_out();
                 }
@@ -611,10 +610,8 @@ pub fn hide() -> Result<(), String> {
     })
 }
 
-/// Shows the window hanging below the status item at [anchor], a screen frame,
-/// like a menu bar popover, or hides it when it is up. It leaves the Dock icon
-/// as it was, hides again when the app deactivates, and the next plain [show]
-/// puts it back where it was.
+/// Hangs the window below the status item frame [anchor] like a popover, or
+/// hides it; the Dock icon stays as it was and a plain [show] moves it back.
 pub fn toggle_attached(anchor: NSRect) -> Result<(), String> {
     on_main(|state, mtm| {
         let window = state.require_window()?;
@@ -650,8 +647,7 @@ fn rects_intersect(a: NSRect, b: NSRect) -> bool {
         && b.origin.y < a.origin.y + a.size.height
 }
 
-/// Centers [size] under [anchor] and keeps it inside [visible], all in
-/// AppKit's bottom-left screen coordinates.
+/// In AppKit's bottom-left screen coordinates.
 fn attached_origin(anchor: NSRect, visible: NSRect, size: NSSize) -> NSPoint {
     let left = visible.origin.x + ATTACHED_GAP;
     let right = visible.origin.x + visible.size.width - size.width - ATTACHED_GAP;

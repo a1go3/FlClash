@@ -1,4 +1,4 @@
-From f067a6c49109c9a49386ca07a5bf7a5cd5838cc5 Mon Sep 17 00:00:00 2001
+From e33587810b5f3033fa3dd44da0d1ec4a747da01a Mon Sep 17 00:00:00 2001
 From: a1go3 <116062404+a1go3@users.noreply.github.com>
 Date: Fri, 27 Nov 2026 22:29:42 +0300
 Subject: [PATCH] feat(profiles): add an Auto fallback over the profile's
@@ -15,7 +15,7 @@ Changelog: An Auto group switches profiles by itself when a server port freezes 
  arb/intl_ko.arb                          |   9 +
  arb/intl_ru.arb                          |   9 +
  arb/intl_zh.arb                          |   9 +
- core/auto_group.go                       |  74 +++++
+ core/auto_group.go                       |  71 +++++
  core/auto_group_test.go                  |  83 ++++++
  core/config.go                           |   9 +-
  core/profile_base.go                     |   1 +
@@ -40,7 +40,7 @@ Changelog: An Auto group switches profiles by itself when a server port freezes 
  test/models/config_test.dart             |   8 +
  test/models/core_test.dart               |   8 +
  test/providers/state_derived_test.dart   |   6 +
- 32 files changed, 1044 insertions(+), 53 deletions(-)
+ 32 files changed, 1041 insertions(+), 53 deletions(-)
  create mode 100644 core/auto_group.go
  create mode 100644 core/auto_group_test.go
 
@@ -186,10 +186,10 @@ index 24eae3d2..ade6dc8d 100644
    "invalidPolicy": "{target} 是一个无效的策略",
 diff --git a/core/auto_group.go b/core/auto_group.go
 new file mode 100644
-index 00000000..8a715be2
+index 00000000..6f292309
 --- /dev/null
 +++ b/core/auto_group.go
-@@ -0,0 +1,74 @@
+@@ -0,0 +1,71 @@
 +package core
 +
 +import (
@@ -199,15 +199,12 @@ index 00000000..8a715be2
 +	"github.com/metacubex/mihomo/config"
 +)
 +
-+// The fallback the Core adds in front of a profile's select group, so a
-+// frozen server port moves traffic to the profile's other entry by itself.
++// Moves traffic off a frozen server port to the profile's other entry by itself.
 +const autoGroupName = "Авто"
 +
 +var autoGroup atomic.Pointer[AutoGroupOptions]
 +
-+// injectAutoGroup adds autoGroupName as a fallback over the proxies of the
-+// first select group that lists two or more, puts it first in that group and
-+// so selects it unless the user picked another entry.
++// Listed first, it is selected unless the user picked another entry.
 +func injectAutoGroup(raw *config.RawConfig) {
 +	options := autoGroup.Load()
 +	if options == nil || !options.Enable {

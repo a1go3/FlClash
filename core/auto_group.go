@@ -7,15 +7,12 @@ import (
 	"github.com/metacubex/mihomo/config"
 )
 
-// The fallback the Core adds in front of a profile's select group, so a
-// frozen server port moves traffic to the profile's other entry by itself.
+// Moves traffic off a frozen server port to the profile's other entry by itself.
 const autoGroupName = "Авто"
 
 var autoGroup atomic.Pointer[AutoGroupOptions]
 
-// injectAutoGroup adds autoGroupName as a fallback over the proxies of the
-// first select group that lists two or more, puts it first in that group and
-// so selects it unless the user picked another entry.
+// Listed first, it is selected unless the user picked another entry.
 func injectAutoGroup(raw *config.RawConfig) {
 	options := autoGroup.Load()
 	if options == nil || !options.Enable {

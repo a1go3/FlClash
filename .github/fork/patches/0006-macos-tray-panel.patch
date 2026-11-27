@@ -1,4 +1,4 @@
-From 9ecf5cc8091979a997fd048dd06d4497cd538b80 Mon Sep 17 00:00:00 2001
+From 9134adc2a858758962b23d7dff1382e72e279ebc Mon Sep 17 00:00:00 2001
 From: a1go3 <116062404+a1go3@users.noreply.github.com>
 Date: Fri, 27 Nov 2026 21:46:44 +0300
 Subject: [PATCH] feat(tray): open the window below the macOS menu bar icon on
@@ -10,8 +10,8 @@ Changelog: macOS: clicking the menu bar icon opens the main window below it; rig
 ---
  .agents/architecture.md                       |  4 +-
  .../rust_api/rust/src/tray/macos/status.rs    | 25 +++--
- plugins/rust_api/rust/src/window/macos/mod.rs | 96 ++++++++++++++++++-
- 3 files changed, 112 insertions(+), 13 deletions(-)
+ plugins/rust_api/rust/src/window/macos/mod.rs | 92 ++++++++++++++++++-
+ 3 files changed, 108 insertions(+), 13 deletions(-)
 
 diff --git a/.agents/architecture.md b/.agents/architecture.md
 index 1e13b88a..c03bc823 100644
@@ -72,18 +72,17 @@ index 014e993d..907f67fc 100644
  
          #[unsafe(method(rightMouseDown:))]
 diff --git a/plugins/rust_api/rust/src/window/macos/mod.rs b/plugins/rust_api/rust/src/window/macos/mod.rs
-index bf48761e..a65eb1fc 100644
+index bf48761e..c1b4322a 100644
 --- a/plugins/rust_api/rust/src/window/macos/mod.rs
 +++ b/plugins/rust_api/rust/src/window/macos/mod.rs
-@@ -109,7 +109,14 @@ define_class!(
+@@ -109,7 +109,13 @@ define_class!(
          #[unsafe(method(applicationActivityChanged:))]
          fn application_activity_changed(&self, notification: &NSNotification) {
              let active = &*notification.name() == unsafe { NSApplicationWillBecomeActiveNotification };
 -            STATE.with(|state| state.active.set(active));
 +            STATE.with(|state| {
 +                state.active.set(active);
-+                // App deactivation rather than resignKey, so the app's own
-+                // open and save panels do not dismiss the attached window.
++                // Not resignKey, which the app's own open and save panels trigger.
 +                if !active && state.attached_origin.get().is_some() {
 +                    state.order_out();
 +                }
@@ -91,7 +90,7 @@ index bf48761e..a65eb1fc 100644
              DispatchQueue::main().exec_async(|| {
                  STATE.with(|state| {
                      if state.window().is_some_and(|window| !window.isVisible()) {
-@@ -198,6 +205,7 @@ struct State {
+@@ -198,6 +204,7 @@ struct State {
      was_zoomed: Cell<bool>,
      normal_frame: Cell<Option<NSRect>>,
      space_behavior: Cell<Option<NSWindowCollectionBehavior>>,
@@ -99,7 +98,7 @@ index bf48761e..a65eb1fc 100644
      show_pending: Cell<bool>,
      active: Cell<bool>,
      reported_hidden: Cell<bool>,
-@@ -221,6 +229,7 @@ thread_local! {
+@@ -221,6 +228,7 @@ thread_local! {
              was_zoomed: Cell::new(false),
              normal_frame: Cell::new(None),
              space_behavior: Cell::new(None),
@@ -107,7 +106,7 @@ index bf48761e..a65eb1fc 100644
              show_pending: Cell::new(false),
              active: Cell::new(false),
              reported_hidden: Cell::new(false),
-@@ -280,6 +289,13 @@ impl State {
+@@ -280,6 +288,13 @@ impl State {
          app.activateIgnoringOtherApps(true);
      }
  
@@ -121,7 +120,7 @@ index bf48761e..a65eb1fc 100644
      fn finish_show(&self) {
          if self.show_pending.replace(false) {
              if let Some(window) = self.window() {
-@@ -573,6 +589,9 @@ pub fn ensure_initialized() -> Result<(), String> {
+@@ -573,6 +588,9 @@ pub fn ensure_initialized() -> Result<(), String> {
  pub fn show() -> Result<(), String> {
      on_main(|state, mtm| {
          let window = state.require_window()?;
@@ -131,7 +130,7 @@ index bf48761e..a65eb1fc 100644
          if window.isVisible() {
              window.makeKeyAndOrderFront(None);
              #[allow(deprecated)]
-@@ -586,14 +605,64 @@ pub fn show() -> Result<(), String> {
+@@ -586,14 +604,61 @@ pub fn show() -> Result<(), String> {
  
  pub fn hide() -> Result<(), String> {
      on_main(|state, _| {
@@ -141,10 +140,8 @@ index bf48761e..a65eb1fc 100644
 +    })
 +}
 +
-+/// Shows the window hanging below the status item at [anchor], a screen frame,
-+/// like a menu bar popover, or hides it when it is up. It leaves the Dock icon
-+/// as it was, hides again when the app deactivates, and the next plain [show]
-+/// puts it back where it was.
++/// Hangs the window below the status item frame [anchor] like a popover, or
++/// hides it; the Dock icon stays as it was and a plain [show] moves it back.
 +pub fn toggle_attached(anchor: NSRect) -> Result<(), String> {
 +    on_main(|state, mtm| {
          let window = state.require_window()?;
@@ -183,8 +180,7 @@ index bf48761e..a65eb1fc 100644
 +        && b.origin.y < a.origin.y + a.size.height
 +}
 +
-+/// Centers [size] under [anchor] and keeps it inside [visible], all in
-+/// AppKit's bottom-left screen coordinates.
++/// In AppKit's bottom-left screen coordinates.
 +fn attached_origin(anchor: NSRect, visible: NSRect, size: NSSize) -> NSPoint {
 +    let left = visible.origin.x + ATTACHED_GAP;
 +    let right = visible.origin.x + visible.size.width - size.width - ATTACHED_GAP;
@@ -199,7 +195,7 @@ index bf48761e..a65eb1fc 100644
  pub fn is_visible() -> Result<bool, String> {
      on_main(|state, _| Ok(state.require_window()?.isVisible() || state.show_pending.get()))
  }
-@@ -867,7 +936,24 @@ unsafe impl Send for PendingDrag {}
+@@ -867,7 +932,24 @@ unsafe impl Send for PendingDrag {}
  
  #[cfg(test)]
  mod tests {
