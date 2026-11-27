@@ -278,6 +278,7 @@ abstract class AppSettingProps with _$AppSettingProps {
     @Default(defaultDelayTestTimeout) int delayTestTimeout,
     @Default(TlsFragmentMode.off) TlsFragmentMode tlsFragmentMode,
     @Default(defaultNewConnectionInterval) int newConnectionInterval,
+    @Default(AutoGroupProps()) AutoGroupProps autoGroup,
     @Default(TabAnimation.fade)
     @JsonKey(readValue: _readTabAnimation)
     TabAnimation tabAnimation,
@@ -316,6 +317,23 @@ abstract class AppSettingProps with _$AppSettingProps {
     }
     return decodeSalvaging('app settings', json, AppSettingProps.fromJson);
   }
+}
+
+/// The fallback the Core puts in front of a profile's select group; interval
+/// in seconds, timeout in milliseconds.
+@freezed
+abstract class AutoGroupProps with _$AutoGroupProps {
+  const factory AutoGroupProps({
+    @Default(true) bool enable,
+    @Default(true) @JsonKey(name: 'xhttp-first') bool xhttpFirst,
+    @Default(60) int interval,
+    @Default(5000) int timeout,
+    @Default(2) @JsonKey(name: 'max-failed-times') int maxFailedTimes,
+    @Default(3) @JsonKey(name: 'return-after') int returnAfter,
+  }) = _AutoGroupProps;
+
+  factory AutoGroupProps.fromJson(Map<String, Object?> json) =>
+      _$AutoGroupPropsFromJson(json);
 }
 
 @freezed

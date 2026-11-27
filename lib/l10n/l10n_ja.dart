@@ -2307,6 +2307,33 @@ class AppLocalizationsJa extends AppLocalizations {
   String get newConnectionIntervalDesc => '同じサーバーへの新規接続の間隔';
 
   @override
+  String get autoGroup => 'プロファイルの自動切り替え';
+
+  @override
+  String get autoGroupDesc => '「Авто」グループは凍結されたプロファイルから自動で離れ、復旧すると戻ります';
+
+  @override
+  String get autoGroupEnable => 'プロファイルを自動で切り替える';
+
+  @override
+  String get autoGroupFirst => '「Авто」の最初';
+
+  @override
+  String get autoGroupFirstMain => 'メインプロファイル';
+
+  @override
+  String get autoGroupInterval => 'チェック間隔';
+
+  @override
+  String get autoGroupMaxFailed => '切り替えまでの失敗回数';
+
+  @override
+  String get autoGroupReturnAfter => '戻るまでの成功回数';
+
+  @override
+  String get autoGroupTimeout => 'チェックのタイムアウト';
+
+  @override
   String delayPaused(int seconds) {
     return '一時停止 $seconds 秒';
   }

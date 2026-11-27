@@ -127,6 +127,14 @@ void main() {
         'mitm-capture': true,
         'tls-fragment-mode': 'off',
         'new-connection-interval': 300,
+        'auto-group': {
+          'enable': true,
+          'xhttp-first': true,
+          'interval': 60,
+          'timeout': 5000,
+          'max-failed-times': 2,
+          'return-after': 3,
+        },
       });
       expect(json, isNot(contains('mitm')));
     });

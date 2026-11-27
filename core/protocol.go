@@ -134,7 +134,19 @@ type CoreOptions struct {
 	// off, block or packets, for profiles without their own tls-fragment.
 	TLSFragmentMode string `json:"tls-fragment-mode"`
 	// In milliseconds between two new connections to one server address and port.
-	NewConnectionInterval int64 `json:"new-connection-interval"`
+	NewConnectionInterval int64             `json:"new-connection-interval"`
+	AutoGroup             *AutoGroupOptions `json:"auto-group"`
+}
+
+// AutoGroupOptions shape the fallback injectAutoGroup adds; interval in
+// seconds, timeout in milliseconds.
+type AutoGroupOptions struct {
+	Enable         bool `json:"enable"`
+	XHTTPFirst     bool `json:"xhttp-first"`
+	Interval       int  `json:"interval"`
+	Timeout        int  `json:"timeout"`
+	MaxFailedTimes int  `json:"max-failed-times"`
+	ReturnAfter    int  `json:"return-after"`
 }
 
 type SetupBase struct {

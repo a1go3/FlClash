@@ -33,6 +33,9 @@ abstract class CoreOptions with _$CoreOptions {
     @Default(defaultNewConnectionInterval)
     @JsonKey(name: 'new-connection-interval')
     int newConnectionInterval,
+    @Default(AutoGroupProps())
+    @JsonKey(name: 'auto-group')
+    AutoGroupProps autoGroup,
   }) = _CoreOptions;
 
   factory CoreOptions.fromJson(Map<String, Object?> json) =>

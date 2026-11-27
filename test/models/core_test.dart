@@ -32,6 +32,14 @@ void main() {
         'mitm-capture': false,
         'tls-fragment-mode': 'off',
         'new-connection-interval': defaultNewConnectionInterval,
+        'auto-group': {
+          'enable': true,
+          'xhttp-first': true,
+          'interval': 60,
+          'timeout': 5000,
+          'max-failed-times': 2,
+          'return-after': 3,
+        },
       });
     });
   });

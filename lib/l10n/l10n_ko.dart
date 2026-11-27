@@ -2354,6 +2354,33 @@ class AppLocalizationsKo extends AppLocalizations {
   String get newConnectionIntervalDesc => '같은 서버로 여는 새 연결 사이의 간격';
 
   @override
+  String get autoGroup => '프로필 자동 전환';
+
+  @override
+  String get autoGroupDesc => '«Авто» 그룹은 막힌 프로필에서 스스로 벗어나고, 다시 작동하면 돌아옵니다';
+
+  @override
+  String get autoGroupEnable => '프로필 자동 전환';
+
+  @override
+  String get autoGroupFirst => '«Авто»에서 첫 번째';
+
+  @override
+  String get autoGroupFirstMain => '기본 프로필';
+
+  @override
+  String get autoGroupInterval => '확인 간격';
+
+  @override
+  String get autoGroupMaxFailed => '전환 전 실패 횟수';
+
+  @override
+  String get autoGroupReturnAfter => '복귀 전 성공 횟수';
+
+  @override
+  String get autoGroupTimeout => '확인 시간 제한';
+
+  @override
   String delayPaused(int seconds) {
     return '일시 중지 $seconds초';
   }

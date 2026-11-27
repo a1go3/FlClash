@@ -4458,6 +4458,60 @@ abstract class AppLocalizations {
   /// **'Gap between new connections to one server'**
   String get newConnectionIntervalDesc;
 
+  /// No description provided for @autoGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile failover'**
+  String get autoGroup;
+
+  /// No description provided for @autoGroupDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'The Auto group leaves a frozen profile by itself and returns once it works again'**
+  String get autoGroupDesc;
+
+  /// No description provided for @autoGroupEnable.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch profiles automatically'**
+  String get autoGroupEnable;
+
+  /// No description provided for @autoGroupFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'First in Auto'**
+  String get autoGroupFirst;
+
+  /// No description provided for @autoGroupFirstMain.
+  ///
+  /// In en, this message translates to:
+  /// **'Main profile'**
+  String get autoGroupFirstMain;
+
+  /// No description provided for @autoGroupInterval.
+  ///
+  /// In en, this message translates to:
+  /// **'Check every'**
+  String get autoGroupInterval;
+
+  /// No description provided for @autoGroupMaxFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed checks before switching'**
+  String get autoGroupMaxFailed;
+
+  /// No description provided for @autoGroupReturnAfter.
+  ///
+  /// In en, this message translates to:
+  /// **'Passed checks before returning'**
+  String get autoGroupReturnAfter;
+
+  /// No description provided for @autoGroupTimeout.
+  ///
+  /// In en, this message translates to:
+  /// **'Check timeout'**
+  String get autoGroupTimeout;
+
   /// No description provided for @delayPaused.
   ///
   /// In en, this message translates to:

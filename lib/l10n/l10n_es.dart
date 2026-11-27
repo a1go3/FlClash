@@ -2453,6 +2453,34 @@ class AppLocalizationsEs extends AppLocalizations {
       'Separación entre conexiones nuevas al mismo servidor';
 
   @override
+  String get autoGroup => 'Conmutación de perfiles';
+
+  @override
+  String get autoGroupDesc =>
+      'El grupo «Авто» deja solo un perfil congelado y vuelve cuando funciona de nuevo';
+
+  @override
+  String get autoGroupEnable => 'Cambiar de perfil automáticamente';
+
+  @override
+  String get autoGroupFirst => 'Primero en «Авто»';
+
+  @override
+  String get autoGroupFirstMain => 'Perfil principal';
+
+  @override
+  String get autoGroupInterval => 'Comprobar cada';
+
+  @override
+  String get autoGroupMaxFailed => 'Fallos antes de cambiar';
+
+  @override
+  String get autoGroupReturnAfter => 'Aciertos antes de volver';
+
+  @override
+  String get autoGroupTimeout => 'Tiempo de comprobación';
+
+  @override
   String delayPaused(int seconds) {
     return 'Pausa $seconds s';
   }

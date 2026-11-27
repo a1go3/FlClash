@@ -2419,6 +2419,34 @@ class AppLocalizationsEn extends AppLocalizations {
       'Gap between new connections to one server';
 
   @override
+  String get autoGroup => 'Profile failover';
+
+  @override
+  String get autoGroupDesc =>
+      'The Auto group leaves a frozen profile by itself and returns once it works again';
+
+  @override
+  String get autoGroupEnable => 'Switch profiles automatically';
+
+  @override
+  String get autoGroupFirst => 'First in Auto';
+
+  @override
+  String get autoGroupFirstMain => 'Main profile';
+
+  @override
+  String get autoGroupInterval => 'Check every';
+
+  @override
+  String get autoGroupMaxFailed => 'Failed checks before switching';
+
+  @override
+  String get autoGroupReturnAfter => 'Passed checks before returning';
+
+  @override
+  String get autoGroupTimeout => 'Check timeout';
+
+  @override
   String delayPaused(int seconds) {
     return 'Paused ${seconds}s';
   }

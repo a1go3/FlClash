@@ -2451,6 +2451,34 @@ class AppLocalizationsFr extends AppLocalizations {
       'Écart entre deux nouvelles connexions vers un même serveur';
 
   @override
+  String get autoGroup => 'Bascule de profil';
+
+  @override
+  String get autoGroupDesc =>
+      'Le groupe « Авто » quitte seul un profil gelé et y revient quand il refonctionne';
+
+  @override
+  String get autoGroupEnable => 'Changer de profil automatiquement';
+
+  @override
+  String get autoGroupFirst => 'En premier dans « Авто »';
+
+  @override
+  String get autoGroupFirstMain => 'Profil principal';
+
+  @override
+  String get autoGroupInterval => 'Vérifier toutes les';
+
+  @override
+  String get autoGroupMaxFailed => 'Échecs avant de basculer';
+
+  @override
+  String get autoGroupReturnAfter => 'Réussites avant de revenir';
+
+  @override
+  String get autoGroupTimeout => 'Délai de vérification';
+
+  @override
   String delayPaused(int seconds) {
     return 'Pause $seconds s';
   }

@@ -28,6 +28,7 @@ CoreOptions coreOptions(Ref ref) {
     :delayTestTimeout,
     :tlsFragmentMode,
     :newConnectionInterval,
+    :autoGroup,
   ) = ref.watch(
     appSettingProvider.select(
       (state) => (
@@ -35,6 +36,7 @@ CoreOptions coreOptions(Ref ref) {
         delayTestTimeout: state.delayTestTimeout,
         tlsFragmentMode: state.tlsFragmentMode,
         newConnectionInterval: state.newConnectionInterval,
+        autoGroup: state.autoGroup,
       ),
     ),
   );
@@ -45,13 +47,21 @@ CoreOptions coreOptions(Ref ref) {
     mitmCapture: rsFeature && mitmCapture,
     tlsFragmentMode: tlsFragmentMode,
     newConnectionInterval: newConnectionInterval,
+    autoGroup: autoGroup,
   );
 }
 
 @riverpod
-({PatchClashConfig patchConfig, bool appendSystemDns, bool bypassPrivateRoute})
+({
+  PatchClashConfig patchConfig,
+  bool appendSystemDns,
+  bool bypassPrivateRoute,
+  AutoGroupProps autoGroup,
+})
 setupPatch(Ref ref) {
   return (
+    // The Core adds the group only when it parses a config.
+    autoGroup: ref.watch(appSettingProvider.select((state) => state.autoGroup)),
     patchConfig: ref.watch(
       patchClashConfigProvider.select((state) => state.setupOnly),
     ),

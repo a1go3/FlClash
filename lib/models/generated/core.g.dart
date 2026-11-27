@@ -36,6 +36,9 @@ _CoreOptions _$CoreOptionsFromJson(Map<String, dynamic> json) => _CoreOptions(
   newConnectionInterval:
       (json['new-connection-interval'] as num?)?.toInt() ??
       defaultNewConnectionInterval,
+  autoGroup: json['auto-group'] == null
+      ? const AutoGroupProps()
+      : AutoGroupProps.fromJson(json['auto-group'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$CoreOptionsToJson(_CoreOptions instance) =>
@@ -46,6 +49,7 @@ Map<String, dynamic> _$CoreOptionsToJson(_CoreOptions instance) =>
       'mitm-capture': instance.mitmCapture,
       'tls-fragment-mode': _$TlsFragmentModeEnumMap[instance.tlsFragmentMode]!,
       'new-connection-interval': instance.newConnectionInterval,
+      'auto-group': instance.autoGroup,
     };
 
 const _$TlsFragmentModeEnumMap = {

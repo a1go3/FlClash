@@ -89,7 +89,7 @@ final class CoreOptionsProvider
   }
 }
 
-String _$coreOptionsHash() => r'a5f8a5eab85b918682a61fc9618835988ef1d6db';
+String _$coreOptionsHash() => r'3ad13d10e71ff76c8920da62086d130fed977aac';
 
 @ProviderFor(setupPatch)
 final setupPatchProvider = SetupPatchProvider._();
@@ -99,16 +99,19 @@ final class SetupPatchProvider
         $FunctionalProvider<
           ({
             bool appendSystemDns,
+            AutoGroupProps autoGroup,
             bool bypassPrivateRoute,
             PatchClashConfig patchConfig,
           }),
           ({
             bool appendSystemDns,
+            AutoGroupProps autoGroup,
             bool bypassPrivateRoute,
             PatchClashConfig patchConfig,
           }),
           ({
             bool appendSystemDns,
+            AutoGroupProps autoGroup,
             bool bypassPrivateRoute,
             PatchClashConfig patchConfig,
           })
@@ -117,6 +120,7 @@ final class SetupPatchProvider
         $Provider<
           ({
             bool appendSystemDns,
+            AutoGroupProps autoGroup,
             bool bypassPrivateRoute,
             PatchClashConfig patchConfig,
           })
@@ -140,6 +144,7 @@ final class SetupPatchProvider
   $ProviderElement<
     ({
       bool appendSystemDns,
+      AutoGroupProps autoGroup,
       bool bypassPrivateRoute,
       PatchClashConfig patchConfig,
     })
@@ -149,6 +154,7 @@ final class SetupPatchProvider
   @override
   ({
     bool appendSystemDns,
+    AutoGroupProps autoGroup,
     bool bypassPrivateRoute,
     PatchClashConfig patchConfig,
   })
@@ -160,6 +166,7 @@ final class SetupPatchProvider
   Override overrideWithValue(
     ({
       bool appendSystemDns,
+      AutoGroupProps autoGroup,
       bool bypassPrivateRoute,
       PatchClashConfig patchConfig,
     })
@@ -171,6 +178,7 @@ final class SetupPatchProvider
           $SyncValueProvider<
             ({
               bool appendSystemDns,
+              AutoGroupProps autoGroup,
               bool bypassPrivateRoute,
               PatchClashConfig patchConfig,
             })
@@ -179,7 +187,7 @@ final class SetupPatchProvider
   }
 }
 
-String _$setupPatchHash() => r'd09fb41d40ced4cd47c9131fe55e983e35128724';
+String _$setupPatchHash() => r'6605ecbf3702fefd813edd7fc16d748f53f0e8cf';
 
 @ProviderFor(trayState)
 final trayStateProvider = TrayStateProvider._();

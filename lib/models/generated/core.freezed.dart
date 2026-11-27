@@ -340,7 +340,7 @@ $CoreOptionsCopyWith<$Res> get options {
 /// @nodoc
 mixin _$CoreOptions {
 
-@JsonKey(name: 'test-url') String get testUrl;@JsonKey(name: 'skip-cert-verify') bool get skipCertVerify;@JsonKey(name: 'delay-test-timeout') int get delayTestTimeout;@JsonKey(name: 'mitm-capture') bool get mitmCapture;@JsonKey(name: 'tls-fragment-mode') TlsFragmentMode get tlsFragmentMode;@JsonKey(name: 'new-connection-interval') int get newConnectionInterval;
+@JsonKey(name: 'test-url') String get testUrl;@JsonKey(name: 'skip-cert-verify') bool get skipCertVerify;@JsonKey(name: 'delay-test-timeout') int get delayTestTimeout;@JsonKey(name: 'mitm-capture') bool get mitmCapture;@JsonKey(name: 'tls-fragment-mode') TlsFragmentMode get tlsFragmentMode;@JsonKey(name: 'new-connection-interval') int get newConnectionInterval;@JsonKey(name: 'auto-group') AutoGroupProps get autoGroup;
 /// Create a copy of CoreOptions
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -354,20 +354,20 @@ $CoreOptionsCopyWith<CoreOptions> get copyWith => _$CoreOptionsCopyWithImpl<Core
 @override
 bool operator ==(Object other) {
   final _this = this as CoreOptions;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is CoreOptions&&(identical(other.testUrl, _this.testUrl) || other.testUrl == _this.testUrl)&&(identical(other.skipCertVerify, _this.skipCertVerify) || other.skipCertVerify == _this.skipCertVerify)&&(identical(other.delayTestTimeout, _this.delayTestTimeout) || other.delayTestTimeout == _this.delayTestTimeout)&&(identical(other.mitmCapture, _this.mitmCapture) || other.mitmCapture == _this.mitmCapture)&&(identical(other.tlsFragmentMode, _this.tlsFragmentMode) || other.tlsFragmentMode == _this.tlsFragmentMode)&&(identical(other.newConnectionInterval, _this.newConnectionInterval) || other.newConnectionInterval == _this.newConnectionInterval));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is CoreOptions&&(identical(other.testUrl, _this.testUrl) || other.testUrl == _this.testUrl)&&(identical(other.skipCertVerify, _this.skipCertVerify) || other.skipCertVerify == _this.skipCertVerify)&&(identical(other.delayTestTimeout, _this.delayTestTimeout) || other.delayTestTimeout == _this.delayTestTimeout)&&(identical(other.mitmCapture, _this.mitmCapture) || other.mitmCapture == _this.mitmCapture)&&(identical(other.tlsFragmentMode, _this.tlsFragmentMode) || other.tlsFragmentMode == _this.tlsFragmentMode)&&(identical(other.newConnectionInterval, _this.newConnectionInterval) || other.newConnectionInterval == _this.newConnectionInterval)&&(identical(other.autoGroup, _this.autoGroup) || other.autoGroup == _this.autoGroup));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as CoreOptions;
-  return Object.hash(runtimeType,_this.testUrl,_this.skipCertVerify,_this.delayTestTimeout,_this.mitmCapture,_this.tlsFragmentMode,_this.newConnectionInterval);
+  return Object.hash(runtimeType,_this.testUrl,_this.skipCertVerify,_this.delayTestTimeout,_this.mitmCapture,_this.tlsFragmentMode,_this.newConnectionInterval,_this.autoGroup);
 }
 
 @override
 String toString() {
   final _this = this as CoreOptions;
-  return 'CoreOptions(testUrl: ${_this.testUrl}, skipCertVerify: ${_this.skipCertVerify}, delayTestTimeout: ${_this.delayTestTimeout}, mitmCapture: ${_this.mitmCapture}, tlsFragmentMode: ${_this.tlsFragmentMode}, newConnectionInterval: ${_this.newConnectionInterval})';
+  return 'CoreOptions(testUrl: ${_this.testUrl}, skipCertVerify: ${_this.skipCertVerify}, delayTestTimeout: ${_this.delayTestTimeout}, mitmCapture: ${_this.mitmCapture}, tlsFragmentMode: ${_this.tlsFragmentMode}, newConnectionInterval: ${_this.newConnectionInterval}, autoGroup: ${_this.autoGroup})';
 }
 
 
@@ -378,11 +378,11 @@ abstract mixin class $CoreOptionsCopyWith<$Res>  {
   factory $CoreOptionsCopyWith(CoreOptions value, $Res Function(CoreOptions) _then) = _$CoreOptionsCopyWithImpl;
 @useResult
 $Res call({
-@JsonKey(name: 'test-url') String testUrl,@JsonKey(name: 'skip-cert-verify') bool skipCertVerify,@JsonKey(name: 'delay-test-timeout') int delayTestTimeout,@JsonKey(name: 'mitm-capture') bool mitmCapture,@JsonKey(name: 'tls-fragment-mode') TlsFragmentMode tlsFragmentMode,@JsonKey(name: 'new-connection-interval') int newConnectionInterval
+@JsonKey(name: 'test-url') String testUrl,@JsonKey(name: 'skip-cert-verify') bool skipCertVerify,@JsonKey(name: 'delay-test-timeout') int delayTestTimeout,@JsonKey(name: 'mitm-capture') bool mitmCapture,@JsonKey(name: 'tls-fragment-mode') TlsFragmentMode tlsFragmentMode,@JsonKey(name: 'new-connection-interval') int newConnectionInterval,@JsonKey(name: 'auto-group') AutoGroupProps autoGroup
 });
 
 
-
+$AutoGroupPropsCopyWith<$Res> get autoGroup;
 
 }
 /// @nodoc
@@ -395,7 +395,7 @@ class _$CoreOptionsCopyWithImpl<$Res>
 
 /// Create a copy of CoreOptions
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? testUrl = null,Object? skipCertVerify = null,Object? delayTestTimeout = null,Object? mitmCapture = null,Object? tlsFragmentMode = null,Object? newConnectionInterval = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? testUrl = null,Object? skipCertVerify = null,Object? delayTestTimeout = null,Object? mitmCapture = null,Object? tlsFragmentMode = null,Object? newConnectionInterval = null,Object? autoGroup = null,}) {
   return _then(CoreOptions(
 testUrl: null == testUrl ? _self.testUrl : testUrl // ignore: cast_nullable_to_non_nullable
 as String,skipCertVerify: null == skipCertVerify ? _self.skipCertVerify : skipCertVerify // ignore: cast_nullable_to_non_nullable
@@ -403,10 +403,20 @@ as bool,delayTestTimeout: null == delayTestTimeout ? _self.delayTestTimeout : de
 as int,mitmCapture: null == mitmCapture ? _self.mitmCapture : mitmCapture // ignore: cast_nullable_to_non_nullable
 as bool,tlsFragmentMode: null == tlsFragmentMode ? _self.tlsFragmentMode : tlsFragmentMode // ignore: cast_nullable_to_non_nullable
 as TlsFragmentMode,newConnectionInterval: null == newConnectionInterval ? _self.newConnectionInterval : newConnectionInterval // ignore: cast_nullable_to_non_nullable
-as int,
+as int,autoGroup: null == autoGroup ? _self.autoGroup : autoGroup // ignore: cast_nullable_to_non_nullable
+as AutoGroupProps,
   ));
 }
-
+/// Create a copy of CoreOptions
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$AutoGroupPropsCopyWith<$Res> get autoGroup {
+  
+  return $AutoGroupPropsCopyWith<$Res>(_self.autoGroup, (value) {
+    return _then(_self.copyWith(autoGroup: value));
+  });
+}
 }
 
 
@@ -488,10 +498,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function(@JsonKey(name: 'test-url')  String testUrl, @JsonKey(name: 'skip-cert-verify')  bool skipCertVerify, @JsonKey(name: 'delay-test-timeout')  int delayTestTimeout, @JsonKey(name: 'mitm-capture')  bool mitmCapture, @JsonKey(name: 'tls-fragment-mode')  TlsFragmentMode tlsFragmentMode, @JsonKey(name: 'new-connection-interval')  int newConnectionInterval)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function(@JsonKey(name: 'test-url')  String testUrl, @JsonKey(name: 'skip-cert-verify')  bool skipCertVerify, @JsonKey(name: 'delay-test-timeout')  int delayTestTimeout, @JsonKey(name: 'mitm-capture')  bool mitmCapture, @JsonKey(name: 'tls-fragment-mode')  TlsFragmentMode tlsFragmentMode, @JsonKey(name: 'new-connection-interval')  int newConnectionInterval, @JsonKey(name: 'auto-group')  AutoGroupProps autoGroup)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _CoreOptions() when $default != null:
-return $default(_that.testUrl,_that.skipCertVerify,_that.delayTestTimeout,_that.mitmCapture,_that.tlsFragmentMode,_that.newConnectionInterval);case _:
+return $default(_that.testUrl,_that.skipCertVerify,_that.delayTestTimeout,_that.mitmCapture,_that.tlsFragmentMode,_that.newConnectionInterval,_that.autoGroup);case _:
   return orElse();
 
 }
@@ -509,10 +519,10 @@ return $default(_that.testUrl,_that.skipCertVerify,_that.delayTestTimeout,_that.
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function(@JsonKey(name: 'test-url')  String testUrl, @JsonKey(name: 'skip-cert-verify')  bool skipCertVerify, @JsonKey(name: 'delay-test-timeout')  int delayTestTimeout, @JsonKey(name: 'mitm-capture')  bool mitmCapture, @JsonKey(name: 'tls-fragment-mode')  TlsFragmentMode tlsFragmentMode, @JsonKey(name: 'new-connection-interval')  int newConnectionInterval)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function(@JsonKey(name: 'test-url')  String testUrl, @JsonKey(name: 'skip-cert-verify')  bool skipCertVerify, @JsonKey(name: 'delay-test-timeout')  int delayTestTimeout, @JsonKey(name: 'mitm-capture')  bool mitmCapture, @JsonKey(name: 'tls-fragment-mode')  TlsFragmentMode tlsFragmentMode, @JsonKey(name: 'new-connection-interval')  int newConnectionInterval, @JsonKey(name: 'auto-group')  AutoGroupProps autoGroup)  $default,) {final _that = this;
 switch (_that) {
 case _CoreOptions():
-return $default(_that.testUrl,_that.skipCertVerify,_that.delayTestTimeout,_that.mitmCapture,_that.tlsFragmentMode,_that.newConnectionInterval);case _:
+return $default(_that.testUrl,_that.skipCertVerify,_that.delayTestTimeout,_that.mitmCapture,_that.tlsFragmentMode,_that.newConnectionInterval,_that.autoGroup);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -529,10 +539,10 @@ return $default(_that.testUrl,_that.skipCertVerify,_that.delayTestTimeout,_that.
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function(@JsonKey(name: 'test-url')  String testUrl, @JsonKey(name: 'skip-cert-verify')  bool skipCertVerify, @JsonKey(name: 'delay-test-timeout')  int delayTestTimeout, @JsonKey(name: 'mitm-capture')  bool mitmCapture, @JsonKey(name: 'tls-fragment-mode')  TlsFragmentMode tlsFragmentMode, @JsonKey(name: 'new-connection-interval')  int newConnectionInterval)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function(@JsonKey(name: 'test-url')  String testUrl, @JsonKey(name: 'skip-cert-verify')  bool skipCertVerify, @JsonKey(name: 'delay-test-timeout')  int delayTestTimeout, @JsonKey(name: 'mitm-capture')  bool mitmCapture, @JsonKey(name: 'tls-fragment-mode')  TlsFragmentMode tlsFragmentMode, @JsonKey(name: 'new-connection-interval')  int newConnectionInterval, @JsonKey(name: 'auto-group')  AutoGroupProps autoGroup)?  $default,) {final _that = this;
 switch (_that) {
 case _CoreOptions() when $default != null:
-return $default(_that.testUrl,_that.skipCertVerify,_that.delayTestTimeout,_that.mitmCapture,_that.tlsFragmentMode,_that.newConnectionInterval);case _:
+return $default(_that.testUrl,_that.skipCertVerify,_that.delayTestTimeout,_that.mitmCapture,_that.tlsFragmentMode,_that.newConnectionInterval,_that.autoGroup);case _:
   return null;
 
 }
@@ -544,7 +554,7 @@ return $default(_that.testUrl,_that.skipCertVerify,_that.delayTestTimeout,_that.
 @JsonSerializable()
 
 class _CoreOptions implements CoreOptions {
-  const _CoreOptions({@JsonKey(name: 'test-url') required this.testUrl, @JsonKey(name: 'skip-cert-verify') this.skipCertVerify = false, @JsonKey(name: 'delay-test-timeout') this.delayTestTimeout = defaultDelayTestTimeout, @JsonKey(name: 'mitm-capture') this.mitmCapture = false, @JsonKey(name: 'tls-fragment-mode') this.tlsFragmentMode = TlsFragmentMode.off, @JsonKey(name: 'new-connection-interval') this.newConnectionInterval = defaultNewConnectionInterval});
+  const _CoreOptions({@JsonKey(name: 'test-url') required this.testUrl, @JsonKey(name: 'skip-cert-verify') this.skipCertVerify = false, @JsonKey(name: 'delay-test-timeout') this.delayTestTimeout = defaultDelayTestTimeout, @JsonKey(name: 'mitm-capture') this.mitmCapture = false, @JsonKey(name: 'tls-fragment-mode') this.tlsFragmentMode = TlsFragmentMode.off, @JsonKey(name: 'new-connection-interval') this.newConnectionInterval = defaultNewConnectionInterval, @JsonKey(name: 'auto-group') this.autoGroup = const AutoGroupProps()});
   factory _CoreOptions.fromJson(Map<String, dynamic> json) => _$CoreOptionsFromJson(json);
 
 @override@JsonKey(name: 'test-url') final  String testUrl;
@@ -553,6 +563,7 @@ class _CoreOptions implements CoreOptions {
 @override@JsonKey(name: 'mitm-capture') final  bool mitmCapture;
 @override@JsonKey(name: 'tls-fragment-mode') final  TlsFragmentMode tlsFragmentMode;
 @override@JsonKey(name: 'new-connection-interval') final  int newConnectionInterval;
+@override@JsonKey(name: 'auto-group') final  AutoGroupProps autoGroup;
 
 /// Create a copy of CoreOptions
 /// with the given fields replaced by the non-null parameter values.
@@ -567,18 +578,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _CoreOptions&&(identical(other.testUrl, testUrl) || other.testUrl == testUrl)&&(identical(other.skipCertVerify, skipCertVerify) || other.skipCertVerify == skipCertVerify)&&(identical(other.delayTestTimeout, delayTestTimeout) || other.delayTestTimeout == delayTestTimeout)&&(identical(other.mitmCapture, mitmCapture) || other.mitmCapture == mitmCapture)&&(identical(other.tlsFragmentMode, tlsFragmentMode) || other.tlsFragmentMode == tlsFragmentMode)&&(identical(other.newConnectionInterval, newConnectionInterval) || other.newConnectionInterval == newConnectionInterval));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _CoreOptions&&(identical(other.testUrl, testUrl) || other.testUrl == testUrl)&&(identical(other.skipCertVerify, skipCertVerify) || other.skipCertVerify == skipCertVerify)&&(identical(other.delayTestTimeout, delayTestTimeout) || other.delayTestTimeout == delayTestTimeout)&&(identical(other.mitmCapture, mitmCapture) || other.mitmCapture == mitmCapture)&&(identical(other.tlsFragmentMode, tlsFragmentMode) || other.tlsFragmentMode == tlsFragmentMode)&&(identical(other.newConnectionInterval, newConnectionInterval) || other.newConnectionInterval == newConnectionInterval)&&(identical(other.autoGroup, autoGroup) || other.autoGroup == autoGroup));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,testUrl,skipCertVerify,delayTestTimeout,mitmCapture,tlsFragmentMode,newConnectionInterval);
+    return Object.hash(runtimeType,testUrl,skipCertVerify,delayTestTimeout,mitmCapture,tlsFragmentMode,newConnectionInterval,autoGroup);
 }
 
 @override
 String toString() {
-    return 'CoreOptions(testUrl: $testUrl, skipCertVerify: $skipCertVerify, delayTestTimeout: $delayTestTimeout, mitmCapture: $mitmCapture, tlsFragmentMode: $tlsFragmentMode, newConnectionInterval: $newConnectionInterval)';
+    return 'CoreOptions(testUrl: $testUrl, skipCertVerify: $skipCertVerify, delayTestTimeout: $delayTestTimeout, mitmCapture: $mitmCapture, tlsFragmentMode: $tlsFragmentMode, newConnectionInterval: $newConnectionInterval, autoGroup: $autoGroup)';
 }
 
 
@@ -589,11 +600,11 @@ abstract mixin class _$CoreOptionsCopyWith<$Res> implements $CoreOptionsCopyWith
   factory _$CoreOptionsCopyWith(_CoreOptions value, $Res Function(_CoreOptions) _then) = __$CoreOptionsCopyWithImpl;
 @override @useResult
 $Res call({
-@JsonKey(name: 'test-url') String testUrl,@JsonKey(name: 'skip-cert-verify') bool skipCertVerify,@JsonKey(name: 'delay-test-timeout') int delayTestTimeout,@JsonKey(name: 'mitm-capture') bool mitmCapture,@JsonKey(name: 'tls-fragment-mode') TlsFragmentMode tlsFragmentMode,@JsonKey(name: 'new-connection-interval') int newConnectionInterval
+@JsonKey(name: 'test-url') String testUrl,@JsonKey(name: 'skip-cert-verify') bool skipCertVerify,@JsonKey(name: 'delay-test-timeout') int delayTestTimeout,@JsonKey(name: 'mitm-capture') bool mitmCapture,@JsonKey(name: 'tls-fragment-mode') TlsFragmentMode tlsFragmentMode,@JsonKey(name: 'new-connection-interval') int newConnectionInterval,@JsonKey(name: 'auto-group') AutoGroupProps autoGroup
 });
 
 
-
+@override $AutoGroupPropsCopyWith<$Res> get autoGroup;
 
 }
 /// @nodoc
@@ -606,7 +617,7 @@ class __$CoreOptionsCopyWithImpl<$Res>
 
 /// Create a copy of CoreOptions
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? testUrl = null,Object? skipCertVerify = null,Object? delayTestTimeout = null,Object? mitmCapture = null,Object? tlsFragmentMode = null,Object? newConnectionInterval = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? testUrl = null,Object? skipCertVerify = null,Object? delayTestTimeout = null,Object? mitmCapture = null,Object? tlsFragmentMode = null,Object? newConnectionInterval = null,Object? autoGroup = null,}) {
   return _then(_CoreOptions(
 testUrl: null == testUrl ? _self.testUrl : testUrl // ignore: cast_nullable_to_non_nullable
 as String,skipCertVerify: null == skipCertVerify ? _self.skipCertVerify : skipCertVerify // ignore: cast_nullable_to_non_nullable
@@ -614,11 +625,21 @@ as bool,delayTestTimeout: null == delayTestTimeout ? _self.delayTestTimeout : de
 as int,mitmCapture: null == mitmCapture ? _self.mitmCapture : mitmCapture // ignore: cast_nullable_to_non_nullable
 as bool,tlsFragmentMode: null == tlsFragmentMode ? _self.tlsFragmentMode : tlsFragmentMode // ignore: cast_nullable_to_non_nullable
 as TlsFragmentMode,newConnectionInterval: null == newConnectionInterval ? _self.newConnectionInterval : newConnectionInterval // ignore: cast_nullable_to_non_nullable
-as int,
+as int,autoGroup: null == autoGroup ? _self.autoGroup : autoGroup // ignore: cast_nullable_to_non_nullable
+as AutoGroupProps,
   ));
 }
 
-
+/// Create a copy of CoreOptions
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$AutoGroupPropsCopyWith<$Res> get autoGroup {
+  
+  return $AutoGroupPropsCopyWith<$Res>(_self.autoGroup, (value) {
+    return _then(_self.copyWith(autoGroup: value));
+  });
+}
 }
 
 

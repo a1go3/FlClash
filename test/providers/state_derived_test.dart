@@ -1101,6 +1101,12 @@ void main() {
       container.read(setupPatchProvider),
       system.isDesktop ? isNot(withSystemDns) : withSystemDns,
     );
+    final beforeAutoGroup = container.read(setupPatchProvider);
+
+    container
+        .read(appSettingProvider.notifier)
+        .update((state) => state.copyWith.autoGroup(returnAfter: 5));
+    expect(container.read(setupPatchProvider), isNot(beforeAutoGroup));
   });
 
   test('shared state carries the notification stop action switch', () async {

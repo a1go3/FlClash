@@ -37,6 +37,9 @@ _AppSettingProps _$AppSettingPropsFromJson(
   newConnectionInterval:
       (json['newConnectionInterval'] as num?)?.toInt() ??
       defaultNewConnectionInterval,
+  autoGroup: json['autoGroup'] == null
+      ? const AutoGroupProps()
+      : AutoGroupProps.fromJson(json['autoGroup'] as Map<String, dynamic>),
   tabAnimation:
       $enumDecodeNullable(
         _$TabAnimationEnumMap,
@@ -114,6 +117,7 @@ Map<String, dynamic> _$AppSettingPropsToJson(_AppSettingProps instance) =>
       'delayTestTimeout': instance.delayTestTimeout,
       'tlsFragmentMode': _$TlsFragmentModeEnumMap[instance.tlsFragmentMode]!,
       'newConnectionInterval': instance.newConnectionInterval,
+      'autoGroup': instance.autoGroup,
       'tabAnimation': _$TabAnimationEnumMap[instance.tabAnimation]!,
       'floatingNavigationBar': instance.floatingNavigationBar,
       'autoCheckUpdate': instance.autoCheckUpdate,
@@ -177,6 +181,26 @@ const _$DashboardWidgetEnumMap = {
   DashboardWidget.intranetIp: 'intranetIp',
   DashboardWidget.memoryInfo: 'memoryInfo',
 };
+
+_AutoGroupProps _$AutoGroupPropsFromJson(Map<String, dynamic> json) =>
+    _AutoGroupProps(
+      enable: json['enable'] as bool? ?? true,
+      xhttpFirst: json['xhttp-first'] as bool? ?? true,
+      interval: (json['interval'] as num?)?.toInt() ?? 60,
+      timeout: (json['timeout'] as num?)?.toInt() ?? 5000,
+      maxFailedTimes: (json['max-failed-times'] as num?)?.toInt() ?? 2,
+      returnAfter: (json['return-after'] as num?)?.toInt() ?? 3,
+    );
+
+Map<String, dynamic> _$AutoGroupPropsToJson(_AutoGroupProps instance) =>
+    <String, dynamic>{
+      'enable': instance.enable,
+      'xhttp-first': instance.xhttpFirst,
+      'interval': instance.interval,
+      'timeout': instance.timeout,
+      'max-failed-times': instance.maxFailedTimes,
+      'return-after': instance.returnAfter,
+    };
 
 _AccessControlProps _$AccessControlPropsFromJson(Map<String, dynamic> json) =>
     _AccessControlProps(

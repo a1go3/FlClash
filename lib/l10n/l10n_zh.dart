@@ -2289,6 +2289,33 @@ class AppLocalizationsZh extends AppLocalizations {
   String get newConnectionIntervalDesc => '同一服务器的新连接之间的间隔';
 
   @override
+  String get autoGroup => '配置自动切换';
+
+  @override
+  String get autoGroupDesc => '“Авто”组会自动离开被冻结的配置，恢复后再切回';
+
+  @override
+  String get autoGroupEnable => '自动切换配置';
+
+  @override
+  String get autoGroupFirst => '“Авто”中的首选';
+
+  @override
+  String get autoGroupFirstMain => '主配置';
+
+  @override
+  String get autoGroupInterval => '检查间隔';
+
+  @override
+  String get autoGroupMaxFailed => '切换前的失败次数';
+
+  @override
+  String get autoGroupReturnAfter => '切回前的成功次数';
+
+  @override
+  String get autoGroupTimeout => '检查超时';
+
+  @override
   String delayPaused(int seconds) {
     return '暂停 $seconds 秒';
   }

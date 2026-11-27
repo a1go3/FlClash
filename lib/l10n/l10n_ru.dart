@@ -2425,6 +2425,34 @@ class AppLocalizationsRu extends AppLocalizations {
       'Пауза между новыми соединениями с одним сервером';
 
   @override
+  String get autoGroup => 'Автопереключение профилей';
+
+  @override
+  String get autoGroupDesc =>
+      'Группа «Авто» сама уходит с замороженного профиля и возвращается, когда он снова работает';
+
+  @override
+  String get autoGroupEnable => 'Переключать профили автоматически';
+
+  @override
+  String get autoGroupFirst => 'Первым в «Авто»';
+
+  @override
+  String get autoGroupFirstMain => 'Основной профиль';
+
+  @override
+  String get autoGroupInterval => 'Проверять каждые';
+
+  @override
+  String get autoGroupMaxFailed => 'Неудачных проверок до переключения';
+
+  @override
+  String get autoGroupReturnAfter => 'Удачных проверок до возврата';
+
+  @override
+  String get autoGroupTimeout => 'Срок проверки';
+
+  @override
   String delayPaused(int seconds) {
     return 'Пауза $seconds с';
   }
