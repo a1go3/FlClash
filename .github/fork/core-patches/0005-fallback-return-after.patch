@@ -1,0 +1,340 @@
+From 07766f3f7091e4f082880934f89d16300bcff422 Mon Sep 17 00:00:00 2001
+From: a1go3 <116062404+a1go3@users.noreply.github.com>
+Date: Fri, 27 Nov 2026 22:21:50 +0300
+Subject: [PATCH] feat(fallback): stay on a proxy until it fails and return
+ only once it recovers
+
+A provider filter freezes one server address and port, and a thawing port keeps failing now and then, so a fallback that follows every check swings back and forth. A fallback with return-after now stays on the proxy in use until max-failed-times checks fail in a row, a pause after failed connections counting as one more, and moves back to a proxy listed before it only after return-after passed checks in a row. Each switch is logged with the time and the reason, such as no answer to the ClientHello, and the connections that ran through the proxy left are closed.
+---
+ adapter/outboundgroup/fallback.go             |  14 +-
+ adapter/outboundgroup/fallback_sticky.go      | 131 ++++++++++++++++++
+ adapter/outboundgroup/fallback_sticky_test.go |  80 +++++++++++
+ component/dialguard/guard.go                  |  16 +++
+ 4 files changed, 240 insertions(+), 1 deletion(-)
+ create mode 100644 adapter/outboundgroup/fallback_sticky.go
+ create mode 100644 adapter/outboundgroup/fallback_sticky_test.go
+
+diff --git a/adapter/outboundgroup/fallback.go b/adapter/outboundgroup/fallback.go
+index d6f6134..e578c6a 100644
+--- a/adapter/outboundgroup/fallback.go
++++ b/adapter/outboundgroup/fallback.go
+@@ -4,6 +4,7 @@ import (
+ 	"context"
+ 	"encoding/json"
+ 	"errors"
++	"sync"
+ 	"time"
+ 
+ 	"github.com/metacubex/mihomo/common/callback"
+@@ -13,7 +14,11 @@ import (
+ 	P "github.com/metacubex/mihomo/constant/provider"
+ )
+ 
+-type FallbackOption struct{}
++type FallbackOption struct {
++	// Passed checks in a row before returning to a proxy listed earlier; with
++	// it the group also stays on a proxy until max-failed-times checks fail.
++	ReturnAfter int `group:"return-after,omitempty"`
++}
+ 
+ type Fallback struct {
+ 	*GroupBase
+@@ -21,6 +26,9 @@ type Fallback struct {
+ 	testUrl        string
+ 	selected       string
+ 	expectedStatus string
++	returnAfter    int
++	stickyMu       sync.Mutex
++	current        string
+ }
+ 
+ func (f *Fallback) Now() string {
+@@ -104,6 +112,9 @@ func (f *Fallback) Unwrap(metadata *C.Metadata, touch bool) C.Proxy {
+ 
+ func (f *Fallback) findAliveProxy(touch bool) C.Proxy {
+ 	proxies := f.GetProxies(touch)
++	if f.returnAfter > 0 && len(f.selected) == 0 && len(proxies) > 0 {
++		return f.stickyProxy(proxies)
++	}
+ 	for _, proxy := range proxies {
+ 		if len(f.selected) == 0 {
+ 			if proxy.AliveForTestUrl(f.testUrl) {
+@@ -178,5 +189,6 @@ func NewFallback(option GroupCommonOption, fallbackOption FallbackOption, emptyF
+ 		disableUDP:     option.DisableUDP,
+ 		testUrl:        option.URL,
+ 		expectedStatus: option.ExpectedStatus,
++		returnAfter:    fallbackOption.ReturnAfter,
+ 	}, nil
+ }
+diff --git a/adapter/outboundgroup/fallback_sticky.go b/adapter/outboundgroup/fallback_sticky.go
+new file mode 100644
+index 0000000..de6d7d1
+--- /dev/null
++++ b/adapter/outboundgroup/fallback_sticky.go
+@@ -0,0 +1,131 @@
++package outboundgroup
++
++import (
++	"errors"
++	"time"
++
++	"github.com/metacubex/mihomo/component/dialguard"
++	C "github.com/metacubex/mihomo/constant"
++	"github.com/metacubex/mihomo/log"
++	"github.com/metacubex/mihomo/tunnel/statistic"
++)
++
++// stickyState is what a fallback with return-after knows of one proxy.
++type stickyState struct {
++	// down: as many failed checks in a row as max-failed-times allows, a
++	// pause after failed connections counting as one more.
++	down bool
++	// usable: its last check passed and new connections to it are not paused.
++	usable bool
++	// recovered: return-after passed checks in a row and no pause.
++	recovered bool
++}
++
++// pickSticky keeps the proxy at current until it is down, then takes the
++// first usable one; it moves back to a proxy listed before current only once
++// that one has recovered, because a thawing port keeps failing now and then.
++// It answers -1 when nothing is usable and nothing is in use.
++func pickSticky(current int, states []stickyState) int {
++	if current >= 0 && !states[current].down {
++		for i := 0; i < current; i++ {
++			if states[i].recovered {
++				return i
++			}
++		}
++		return current
++	}
++	for i, state := range states {
++		if i != current && state.usable && !state.down {
++			return i
++		}
++	}
++	return current
++}
++
++func (f *Fallback) stickyProxy(proxies []C.Proxy) C.Proxy {
++	f.stickyMu.Lock()
++	defer f.stickyMu.Unlock()
++	current := -1
++	states := make([]stickyState, len(proxies))
++	for i, proxy := range proxies {
++		if proxy.Name() == f.current {
++			current = i
++		}
++		states[i] = f.stateOf(proxy)
++	}
++	next := pickSticky(current, states)
++	if next < 0 {
++		return proxies[0]
++	}
++	if current >= 0 && next != current {
++		f.switched(proxies[current], proxies[next], next < current)
++	}
++	f.current = proxies[next].Name()
++	return proxies[next]
++}
++
++func (f *Fallback) stateOf(proxy C.Proxy) stickyState {
++	successes, failures := 0, 0
++	history := proxy.ExtraDelayHistories()[f.testUrl].History
++	for i := len(history) - 1; i >= 0; i-- {
++		passed := history[i].Delay > 0
++		if (passed && failures > 0) || (!passed && successes > 0) {
++			break
++		}
++		if passed {
++			successes++
++		} else {
++			failures++
++		}
++	}
++	paused := dialguard.Paused(proxy.Addr()) != nil
++	if paused {
++		failures++
++	}
++	return stickyState{
++		down:      failures >= f.maxFailedTimes,
++		usable:    !paused && proxy.AliveForTestUrl(f.testUrl),
++		recovered: !paused && successes >= f.returnAfter,
++	}
++}
++
++// switched logs the move and closes what still runs through the proxy left,
++// whose connections would otherwise hang until their own timeouts.
++func (f *Fallback) switched(from, to C.Proxy, recovered bool) {
++	reason := "health checks failed"
++	if recovered {
++		reason = "it recovered"
++	} else if err := dialguard.LastFailure(from.Addr()); err != nil {
++		reason = failureReason(err)
++	}
++	log.Warnln("[Group] %s switched from %s to %s at %s: %s",
++		f.Name(), from.Name(), to.Name(), time.Now().Format(time.RFC3339), reason)
++	group, left := f.Name(), from.Name()
++	go statistic.DefaultManager.Range(func(c statistic.Tracker) bool {
++		if chainHas(c.Chains(), group) && chainHas(c.Chains(), left) {
++			_ = c.Close()
++		}
++		return true
++	})
++}
++
++func failureReason(err error) string {
++	var stall interface{ HandshakeStalled() bool }
++	if errors.As(err, &stall) && stall.HandshakeStalled() {
++		return "no answer to the ClientHello"
++	}
++	var timeout interface{ Timeout() bool }
++	if errors.As(err, &timeout) && timeout.Timeout() {
++		return "timeout"
++	}
++	return err.Error()
++}
++
++func chainHas(chain C.Chain, name string) bool {
++	for _, link := range chain {
++		if link == name {
++			return true
++		}
++	}
++	return false
++}
+diff --git a/adapter/outboundgroup/fallback_sticky_test.go b/adapter/outboundgroup/fallback_sticky_test.go
+new file mode 100644
+index 0000000..ab83156
+--- /dev/null
++++ b/adapter/outboundgroup/fallback_sticky_test.go
+@@ -0,0 +1,80 @@
++package outboundgroup
++
++import (
++	"context"
++	"net/http"
++	"net/http/httptest"
++	"sync/atomic"
++	"testing"
++
++	C "github.com/metacubex/mihomo/constant"
++	P "github.com/metacubex/mihomo/constant/provider"
++
++	"github.com/stretchr/testify/assert"
++	"github.com/stretchr/testify/require"
++)
++
++var (
++	working   = stickyState{usable: true}
++	recovered = stickyState{usable: true, recovered: true}
++	down      = stickyState{down: true}
++	failing   = stickyState{}
++)
++
++func TestStickyFallbackStaysUntilTheProxyInUseIsDown(t *testing.T) {
++	assert.Equal(t, 1, pickSticky(1, []stickyState{working, failing}), "a single failed check is no reason to leave")
++	assert.Equal(t, 1, pickSticky(0, []stickyState{down, working}))
++	assert.Equal(t, 0, pickSticky(1, []stickyState{working, down}))
++}
++
++func TestStickyFallbackReturnsOnlyToARecoveredProxy(t *testing.T) {
++	assert.Equal(t, 1, pickSticky(1, []stickyState{working, working}), "one passed check is not enough to go back")
++	assert.Equal(t, 0, pickSticky(1, []stickyState{recovered, working}))
++	assert.Equal(t, 1, pickSticky(1, []stickyState{working, working, recovered}), "a later proxy is no reason to move")
++}
++
++func TestStickyFallbackStartsOnTheFirstUsableProxy(t *testing.T) {
++	assert.Equal(t, 0, pickSticky(-1, []stickyState{working, working}))
++	assert.Equal(t, 1, pickSticky(-1, []stickyState{down, working}))
++	assert.Equal(t, -1, pickSticky(-1, []stickyState{down, failing}))
++	assert.Equal(t, 0, pickSticky(0, []stickyState{down, down}), "with nothing better it keeps the proxy in use")
++}
++
++func TestStickyFallbackLeavesAfterFailedChecksAndReturnsAfterPassedOnes(t *testing.T) {
++	var failing atomic.Bool
++	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
++		if failing.Load() {
++			conn, _, _ := w.(http.Hijacker).Hijack()
++			_ = conn.Close()
++			return
++		}
++		w.WriteHeader(http.StatusNoContent)
++	}))
++	defer server.Close()
++	check := func(proxy C.Proxy, pass bool) {
++		failing.Store(!pass)
++		_, _ = proxy.URLTest(context.Background(), server.URL, nil)
++	}
++
++	first, second := namedProxy("first"), namedProxy("second")
++	group, err := NewFallback(
++		GroupCommonOption{Name: "auto", URL: server.URL, MaxFailedTimes: 2},
++		FallbackOption{ReturnAfter: 3},
++		namedProxy("COMPATIBLE"),
++		[]P.ProxyProvider{&fakeProvider{name: "p", proxies: []C.Proxy{first, second}}},
++	)
++	require.NoError(t, err)
++	require.Equal(t, "first", group.Now())
++
++	check(second, true)
++	check(first, false)
++	require.Equal(t, "first", group.Now(), "one failed check is no reason to leave")
++	check(first, false)
++	require.Equal(t, "second", group.Now())
++
++	check(first, true)
++	check(first, true)
++	require.Equal(t, "second", group.Now(), "two passed checks are not enough to go back")
++	check(first, true)
++	require.Equal(t, "first", group.Now())
++}
+diff --git a/component/dialguard/guard.go b/component/dialguard/guard.go
+index bfa9c94..a8cd5f5 100644
+--- a/component/dialguard/guard.go
++++ b/component/dialguard/guard.go
+@@ -55,6 +55,7 @@ type guard struct {
+ 	slot     chan struct{}
+ 	mu       sync.Mutex
+ 	failures int
++	lastErr  error
+ 	until    time.Time
+ 	started  time.Time
+ }
+@@ -107,6 +108,19 @@ func Paused(addr string) error {
+ 	return g.(*guard).paused()
+ }
+ 
++// LastFailure answers why the last connection to addr failed, or nil after a
++// success.
++func LastFailure(addr string) error {
++	g, ok := guards.Load(addr)
++	if !ok {
++		return nil
++	}
++	guard := g.(*guard)
++	guard.mu.Lock()
++	defer guard.mu.Unlock()
++	return guard.lastErr
++}
++
+ func (g *guard) paused() error {
+ 	g.mu.Lock()
+ 	defer g.mu.Unlock()
+@@ -141,11 +155,13 @@ func (g *guard) finish(ctx context.Context, err error) {
+ 	switch {
+ 	case err == nil:
+ 		g.failures = 0
++		g.lastErr = nil
+ 		g.until = time.Time{}
+ 	// The caller gave up, which says nothing about the server.
+ 	case errors.Is(err, context.Canceled) && ctx.Err() == context.Canceled:
+ 	default:
+ 		g.failures++
++		g.lastErr = err
+ 		g.until = now().Add(pauseAfter(g.failures))
+ 	}
+ }
+-- 
+2.55.0
+
