@@ -124,9 +124,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # The fork ships no Linux build.
         include:
-          - platform: linux
-            os: ubuntu-latest
           - platform: windows
             os: windows-2022
           - platform: macos
@@ -246,7 +245,8 @@ jobs:
 
   android:
     name: Android unit tests
-    if: *checks
+    # The fork ships no Android build.
+    if: github.repository == 'chen08209/FlClash'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
