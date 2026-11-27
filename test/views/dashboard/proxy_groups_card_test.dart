@@ -18,6 +18,15 @@ import '../../helpers/host_scaffold.dart';
 
 const _testUrl = 'https://test.example/generate_204';
 
+class _RecordingProxiesAction extends ProxiesAction {
+  static final List<List<String>> tested = [];
+
+  @override
+  Future<void> delayTestGroups(List<Group> groups) async {
+    tested.add([for (final group in groups) group.name]);
+  }
+}
+
 Group _group(String name, List<String> proxies, {String? now}) => Group(
   type: GroupType.Selector,
   name: name,
@@ -43,8 +52,10 @@ void main() {
           ]),
         ),
         coreStatusProvider.overrideWithBuild((_, _) => CoreStatus.connected),
+        proxiesActionProvider.overrideWith(_RecordingProxiesAction.new),
       ],
     );
+    _RecordingProxiesAction.tested.clear();
     globalState.container = container;
     container.listen(groupsProvider, (_, _) {});
     container.read(currentProfileIdProvider.notifier).value = 1;
@@ -219,6 +230,24 @@ void main() {
       await pumpCard(tester, density: DashboardDensity.mobile);
       expect(find.byType(GroupMonogram), findsNWidgets(2), reason: style.name);
     }
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the header tests the delay of every shown group', (
+    tester,
+  ) async {
+    container.read(groupsProvider.notifier).value = [
+      _group('Auto', ['HK-01'], now: 'HK-01'),
+      _group('Media', ['JP-01'], now: 'JP-01'),
+    ];
+    await pumpCard(tester);
+
+    await tester.tap(find.byTooltip('Delay test'));
+    await tester.pump();
+
+    expect(_RecordingProxiesAction.tested, [
+      ['Auto', 'Media'],
+    ]);
     expect(tester.takeException(), isNull);
   });
 

@@ -291,6 +291,7 @@ class _GroupsHeader extends StatelessWidget {
         _TimeoutChip(groups: groups),
       ],
       trailing: [
+        _DelayTestButton(groups: groups),
         if (!mobile)
           Transform.translate(
             offset: const Offset(8, 0),
@@ -303,6 +304,51 @@ class _GroupsHeader extends StatelessWidget {
             ),
           ),
       ],
+    );
+  }
+}
+
+/// Tests the delay of every group the card shows, so a fresh session has
+/// numbers without opening the proxies page.
+class _DelayTestButton extends ConsumerStatefulWidget {
+  const _DelayTestButton({required this.groups});
+
+  final List<Group> groups;
+
+  @override
+  ConsumerState<_DelayTestButton> createState() => _DelayTestButtonState();
+}
+
+class _DelayTestButtonState extends ConsumerState<_DelayTestButton> {
+  var _isTesting = false;
+
+  Future<void> _test() async {
+    setState(() => _isTesting = true);
+    try {
+      await ref
+          .read(proxiesActionProvider.notifier)
+          .delayTestGroups(widget.groups);
+    } finally {
+      if (mounted) {
+        setState(() => _isTesting = false);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_isTesting) {
+      return const SizedBox.square(
+        dimension: DashboardIconButton.size,
+        child: Center(
+          child: ActivityIndicator(size: DashboardIconButton.glyphSize),
+        ),
+      );
+    }
+    return DashboardIconButton(
+      glyph: AppGlyphs.bolt,
+      tooltip: context.appLocalizations.delayTest,
+      onPressed: widget.groups.isEmpty ? null : _test,
     );
   }
 }
