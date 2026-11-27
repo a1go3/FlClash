@@ -64,6 +64,7 @@ const defaultDelayTestTimeout = 8000;
 const delayTestGuardDuration = Duration(seconds: 30);
 
 const delayTimedOutValue = -1;
+const delayHelloStalledValue = -3;
 
 const probeTimeoutDuration = Duration(seconds: 10);
 

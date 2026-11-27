@@ -2330,6 +2330,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get delayFailed => '실패';
 
   @override
+  String get helloStalled => '응답 없음';
+
+  @override
   String invalidSubRule(Object subRule) {
     return '올바르지 않은 SUB_RULE: $subRule';
   }

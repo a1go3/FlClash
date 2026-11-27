@@ -2265,6 +2265,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get delayFailed => '失败';
 
   @override
+  String get helloStalled => '无响应';
+
+  @override
   String invalidSubRule(Object subRule) {
     return '$subRule 是一个无效的SUB_RULE';
   }

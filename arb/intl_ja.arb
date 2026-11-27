@@ -716,6 +716,7 @@
   "splitStrategyNotEmpty": "振り分け戦略は空にできません",
   "timeout": "タイムアウト",
   "delayFailed": "失敗",
+  "helloStalled": "応答なし",
   "invalidSubRule": "{subRule} は無効な SUB_RULE です",
   "invalidPolicy": "{target} は無効なポリシーです",
   "invalidProxyProvider": "{providerName} は無効なプロキシプロバイダーです",

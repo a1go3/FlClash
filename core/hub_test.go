@@ -245,6 +245,21 @@ func TestIsProxyGroupType(t *testing.T) {
 	}
 }
 
+type helloStallError struct{}
+
+func (helloStallError) Error() string { return "stalled" }
+
+func (helloStallError) HandshakeStalled() bool { return true }
+
+func TestIsHelloStall(t *testing.T) {
+	if !isHelloStall(fmt.Errorf("1.2.3.4:443 connect error: %w", helloStallError{})) {
+		t.Error("a wrapped stall is not recognised")
+	}
+	if isHelloStall(errors.New("connection refused")) || isHelloStall(nil) {
+		t.Error("an error without the stall method counts as a stall")
+	}
+}
+
 func TestDelayValue(t *testing.T) {
 	tests := []struct {
 		delay    uint16

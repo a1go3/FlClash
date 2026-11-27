@@ -173,9 +173,11 @@ String coreSessionLostMessage(
 }
 
 String delayFailureText(int delay, AppLocalizations appLocalizations) {
-  return delay == delayTimedOutValue
-      ? appLocalizations.timeout
-      : appLocalizations.delayFailed;
+  return switch (delay) {
+    delayTimedOutValue => appLocalizations.timeout,
+    delayHelloStalledValue => appLocalizations.helloStalled,
+    _ => appLocalizations.delayFailed,
+  };
 }
 
 Locale? getLocaleForString(String? localString) {

@@ -716,6 +716,7 @@
   "splitStrategyNotEmpty": "분할 전략을 입력하세요",
   "timeout": "시간 초과",
   "delayFailed": "실패",
+  "helloStalled": "응답 없음",
   "invalidSubRule": "올바르지 않은 SUB_RULE: {subRule}",
   "invalidPolicy": "올바르지 않은 정책: {target}",
   "invalidProxyProvider": "올바르지 않은 프록시 공급자: {providerName}",

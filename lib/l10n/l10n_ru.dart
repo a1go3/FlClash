@@ -2399,6 +2399,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get delayFailed => 'Сбой';
 
   @override
+  String get helloStalled => 'Нет ответа';
+
+  @override
   String invalidSubRule(Object subRule) {
     return '$subRule — недопустимый SUB_RULE';
   }

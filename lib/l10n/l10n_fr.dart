@@ -2425,6 +2425,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get delayFailed => 'Échec';
 
   @override
+  String get helloStalled => 'Pas de réponse';
+
+  @override
   String invalidSubRule(Object subRule) {
     return '$subRule n’est pas un SUB_RULE valide';
   }

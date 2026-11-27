@@ -4410,6 +4410,12 @@ abstract class AppLocalizations {
   /// **'Failed'**
   String get delayFailed;
 
+  /// No description provided for @helloStalled.
+  ///
+  /// In en, this message translates to:
+  /// **'No reply'**
+  String get helloStalled;
+
   /// No description provided for @invalidSubRule.
   ///
   /// In en, this message translates to:
