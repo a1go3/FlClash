@@ -2,13 +2,10 @@ import 'dart:io';
 
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/l10n/l10n.dart';
-import 'package:flutter/foundation.dart' show listEquals;
-import 'package:material_ui/material_ui.dart';
+import 'package:fl_clash/ui/list_item.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod/misc.dart' show ProviderListenable;
-
-import 'input.dart';
-import 'list.dart';
 
 export 'package:riverpod/misc.dart' show ProviderListenable;
 
@@ -90,6 +87,7 @@ abstract class _ConfigItem<T> extends ConsumerWidget {
     required this.onChanged,
     this.subtitle,
     this.leading,
+    this.minHeight,
   });
 
   final ProviderListenable<T> selector;
@@ -97,6 +95,7 @@ abstract class _ConfigItem<T> extends ConsumerWidget {
   final ConfigLabel? subtitle;
   final ConfigWriter<T> onChanged;
   final Widget? leading;
+  final double? minHeight;
 
   Widget buildItem(
     BuildContext context,
@@ -125,7 +124,11 @@ class ConfigToggleItem extends _ConfigItem<bool> {
     required super.onChanged,
     super.subtitle,
     super.leading,
+    super.minHeight,
+    this.enabled = true,
   });
+
+  final bool enabled;
 
   @override
   Widget buildItem(
@@ -136,10 +139,11 @@ class ConfigToggleItem extends _ConfigItem<bool> {
   ) {
     return ListItem.toggle(
       leading: leading,
+      minTileHeight: minHeight,
       title: Text(title(appLocalizations)),
       subtitle: buildSubtitle(appLocalizations),
       value: value,
-      onChanged: (value) => onChanged(ref, value),
+      onChanged: enabled ? (value) => onChanged(ref, value) : null,
     );
   }
 }
@@ -152,12 +156,17 @@ class ConfigOptionsItem<T> extends _ConfigItem<T> {
     required super.onChanged,
     required this.options,
     required this.textBuilder,
+    this.available,
     super.subtitle,
     super.leading,
+    super.minHeight,
   });
 
   final List<T> options;
   final String Function(T value) textBuilder;
+
+  /// Hides the options it rejects, except the one in use.
+  final ProviderListenable<bool Function(T option)>? available;
 
   @override
   Widget buildItem(
@@ -166,20 +175,22 @@ class ConfigOptionsItem<T> extends _ConfigItem<T> {
     AppLocalizations appLocalizations,
     T value,
   ) {
+    final available = this.available;
+    final isAvailable = available == null ? null : ref.watch(available);
     return ListItem<T>.options(
       leading: leading,
+      minTileHeight: minHeight,
       title: Text(title(appLocalizations)),
-      subtitle: Text(subtitle?.call(appLocalizations) ?? textBuilder(value)),
-      dialogTitle: title(appLocalizations),
-      options: options,
+      subtitle: buildSubtitle(appLocalizations),
+      options: isAvailable == null
+          ? options
+          : [
+              for (final option in options)
+                if (option == value || isAvailable(option)) option,
+            ],
       value: value,
       textBuilder: textBuilder,
-      onChanged: (value) {
-        if (value == null) {
-          return;
-        }
-        onChanged(ref, value);
-      },
+      onChanged: (value) => onChanged(ref, value),
     );
   }
 }
@@ -194,9 +205,7 @@ class ConfigTextItem extends _ConfigItem<String> {
     this.keyboardType,
     this.validator,
     this.normalize,
-    this.showValueAsSubtitle = true,
     this.allowEmpty = false,
-    super.subtitle,
     super.leading,
   });
 
@@ -204,7 +213,6 @@ class ConfigTextItem extends _ConfigItem<String> {
   final TextInputType? keyboardType;
   final ConfigValidator? validator;
   final String Function(String value)? normalize;
-  final bool showValueAsSubtitle;
   final bool allowEmpty;
 
   String? _normalize(String? value) {
@@ -226,9 +234,7 @@ class ConfigTextItem extends _ConfigItem<String> {
     return ListItem.input(
       leading: leading,
       title: Text(label),
-      subtitle: showValueAsSubtitle && value.isNotEmpty
-          ? Text(value)
-          : buildSubtitle(appLocalizations),
+      subtitle: value.isEmpty ? null : Text(value),
       dialogTitle: label,
       value: value,
       maxLength: maxLength,
@@ -246,59 +252,6 @@ class ConfigTextItem extends _ConfigItem<String> {
           return;
         }
         onChanged(ref, normalized);
-      },
-    );
-  }
-}
-
-class ConfigListEditItem extends _ConfigItem<List<String>> {
-  const ConfigListEditItem({
-    super.key,
-    required super.selector,
-    required super.title,
-    required super.onChanged,
-    this.itemMaxLength,
-    this.itemValidator,
-    super.subtitle,
-    super.leading,
-  });
-
-  final int? itemMaxLength;
-  final ConfigValidator? itemValidator;
-
-  @override
-  Widget buildItem(
-    BuildContext context,
-    WidgetRef ref,
-    AppLocalizations appLocalizations,
-    List<String> value,
-  ) {
-    final label = title(appLocalizations);
-    final itemValidator = this.itemValidator;
-    return ListItem.open(
-      leading: leading,
-      title: Text(label),
-      subtitle:
-          buildSubtitle(appLocalizations) ??
-          Text(
-            value.isEmpty
-                ? appLocalizations.none
-                : appLocalizations.itemsCount(value.length),
-          ),
-      widget: ListEditView(
-        title: label,
-        items: value,
-        itemMaxLength: itemMaxLength,
-        itemValidator: itemValidator == null
-            ? null
-            : (item) => itemValidator(item, appLocalizations),
-        titleBuilder: (item) => Text(item),
-      ),
-      onChanged: (items) {
-        final next = List<String>.from(items as List);
-        if (!listEquals(next, value)) {
-          onChanged(ref, next);
-        }
       },
     );
   }

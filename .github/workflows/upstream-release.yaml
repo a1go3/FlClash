@@ -26,6 +26,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       tag: ${{ steps.check.outputs.tag }}
+      release: ${{ steps.check.outputs.release }}
       build: ${{ steps.check.outputs.build }}
     steps:
       - name: Checkout the fork patch set
@@ -44,12 +45,14 @@ jobs:
           FORCE: ${{ inputs.force }}
         run: |
           tag="${INPUT_TAG:-$(tr -d '[:space:]' < .github/fork/upstream-tag)}"
+          release="pq-$(tr -d '[:space:]' < .github/fork/version)"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
-          if [[ "$FORCE" != 'true' ]] && gh release view "pq-${tag#v}" -R "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
-            echo "pq-${tag#v} already exists"
+          echo "release=$release" >> "$GITHUB_OUTPUT"
+          if [[ "$FORCE" != 'true' ]] && gh release view "$release" -R "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "$release already exists"
             echo 'build=false' >> "$GITHUB_OUTPUT"
           else
-            echo "building $tag"
+            echo "building $release from $tag"
             echo 'build=true' >> "$GITHUB_OUTPUT"
           fi
 
@@ -91,11 +94,14 @@ jobs:
         with:
           path: .fork
 
-      - name: Read upstream toolchain versions
+      # Toolchains and the pinned CA bundle come from the tag's own build workflow.
+      - name: Read upstream build settings
         run: |
           workflow=.github/workflows/build.yaml
           echo "FLUTTER_VERSION=$(sed -n "s/^  FLUTTER_VERSION: *'\(.*\)'/\1/p" "$workflow")" >> "$GITHUB_ENV"
           echo "GO_VERSION=$(sed -n "s/^  GO_VERSION: *'\(.*\)'/\1/p" "$workflow")" >> "$GITHUB_ENV"
+          echo "CA_BUNDLE=$(sed -n 's/^ *CA_BUNDLE: *//p' "$workflow")" >> "$GITHUB_ENV"
+          echo "CA_BUNDLE_SHA256=$(sed -n 's/^ *CA_BUNDLE_SHA256: *//p' "$workflow")" >> "$GITHUB_ENV"
 
       - name: Setup Go
         uses: actions/setup-go@v5
@@ -104,19 +110,24 @@ jobs:
           cache-dependency-path: core/go.sum
 
       - name: Apply fork changes
-        run: bash .fork/.github/fork/apply.sh .fork && rm -rf .fork
+        run: |
+          bash .fork/.github/fork/apply.sh .fork
+          version="$(tr -d '[:space:]' < .fork/.github/fork/version)+$(sed -n 's/^version: .*+//p' pubspec.yaml)"
+          sed "s/^version: .*/version: $version/" pubspec.yaml > pubspec.yaml.tmp
+          mv pubspec.yaml.tmp pubspec.yaml
+          rm -rf .fork
 
       - name: Setup Rust cache
         uses: Swatinem/rust-cache@v2
         with:
           key: upstream-${{ matrix.platform }}-${{ matrix.arch }}
-          workspaces: services/helper
+          workspaces: plugins/rust_api/rust
           cache-directories: .dart_tool/hooks_runner
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          channel: master
+          channel: stable
           flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
 
@@ -135,8 +146,14 @@ jobs:
         if: matrix.platform == 'macos' && matrix.arch == 'amd64'
         run: plutil -replace FLTEnableImpeller -bool NO macos/Runner/Info.plist
 
+      - name: Fetch CA certificates
+        run: |
+          bundle=core/Clash.Meta/component/ca/ca-certificates.crt
+          curl -fsSL --retry 3 -o "$bundle" "https://curl.se/ca/$CA_BUNDLE"
+          echo "$CA_BUNDLE_SHA256  $bundle" | sha256sum -c -
+
       - name: Setup
-        run: dart setup.dart ${{ matrix.platform }} --env stable -v
+        run: dart tool/package.dart ${{ matrix.platform }} --env stable -v
 
       - name: Upload
         uses: actions/upload-artifact@v4
@@ -168,10 +185,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.check.outputs.tag }}
         run: |
-          release="pq-${TAG#v}"
+          release="${{ needs.check.outputs.release }}"
           find dist -type f ! -name '*-setup.exe' ! -name '*.dmg' -delete
           (cd dist && sha256sum ./* > SHA256SUMS)
           sed -e "s|{{UPSTREAM_TAG}}|$TAG|g" \
+            -e "s|{{FORK_VERSION}}|${release#pq-}|g" \
             -e "s|{{UPSTREAM_RELEASE}}|https://github.com/$UPSTREAM/releases/tag/$TAG|g" \
             .github/fork/release-notes.md > notes.md
           gh release delete "$release" -R "$GITHUB_REPOSITORY" --cleanup-tag --yes 2> /dev/null || true
@@ -181,5 +199,5 @@ jobs:
           gh release create "$release" ./dist/* \
             -R "$GITHUB_REPOSITORY" \
             --target "${{ github.ref_name }}" \
-            --title "FlClash ${TAG#v} (форк)" \
+            --title "FlClash ${release#pq-} (форк)" \
             --notes-file notes.md

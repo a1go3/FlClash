@@ -1,10 +1,13 @@
 #!/usr/bin/env bash
 # Applies this fork's changes to an upstream FlClash checkout.
-# Usage: apply.sh <fork checkout>, run from the upstream checkout root.
+# Usage: apply.sh <fork checkout> [--core-only], run from the checkout root.
+# --core-only patches only the Core, for a fork checkout whose app code
+# already carries the app patches.
 
 set -euo pipefail
 
 fork="$(cd "$1" && pwd)"
+core_only="${2:-}"
 utls_version="$(tr -d '[:space:]' < "$fork/.github/fork/utls-version")"
 fingerprint_test=TestBrowserFingerprintsOfferPostQuantumKeyShare
 
@@ -25,6 +28,10 @@ for patch in "$fork"/.github/fork/core-patches/*.patch; do
   echo "Applying core $(basename "$patch")"
   git -C core/Clash.Meta apply --whitespace=nowarn "$patch"
 done
+
+if [[ "$core_only" == '--core-only' ]]; then
+  exit 0
+fi
 
 for patch in "$fork"/.github/fork/patches/*.patch; do
   echo "Applying $(basename "$patch")"

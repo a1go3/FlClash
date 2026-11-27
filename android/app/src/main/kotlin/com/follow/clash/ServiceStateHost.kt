@@ -35,9 +35,9 @@ internal interface ServiceStateHost {
 
     fun showToast(message: String)
 
-    fun setCrashlytics(enabled: Boolean)
-
     fun updateNotificationParams(params: NotificationParams)
+
+    fun updateMitm(enabled: Boolean)
 
     fun loadSharedState(): SharedState
 
@@ -49,7 +49,7 @@ internal interface ServiceStateHost {
 
     fun app(): AppGateway?
 
-    fun notifyStopped()
+    fun notifyStopped(failure: StartFailure? = null)
 
     suspend fun quickSetup(initParams: String, setupParams: String): Result<String>
 
@@ -102,10 +102,10 @@ internal object AndroidServiceStateHost : ServiceStateHost {
 
     override fun showToast(message: String) = GlobalState.application.showToast(message)
 
-    override fun setCrashlytics(enabled: Boolean) = GlobalState.setCrashlytics(enabled)
-
     override fun updateNotificationParams(params: NotificationParams) =
         ServiceConfig.updateNotificationParams(params)
+
+    override fun updateMitm(enabled: Boolean) = ServiceConfig.updateMitm(enabled)
 
     override fun loadSharedState(): SharedState = GlobalState.application.sharedState
 
@@ -139,8 +139,8 @@ internal object AndroidServiceStateHost : ServiceStateHost {
         }
     }
 
-    override fun notifyStopped() {
-        flutterEngine?.plugin<ServicePlugin>()?.notifyStopped()
+    override fun notifyStopped(failure: StartFailure?) {
+        flutterEngine?.plugin<ServicePlugin>()?.notifyStopped(failure)
     }
 
     override suspend fun quickSetup(initParams: String, setupParams: String): Result<String> =

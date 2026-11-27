@@ -72,7 +72,11 @@ void main() {
         DnsOverrideKey.fakeIpRange6,
         DnsOverrideKey.fallbackFilterGeoipCode,
       }),
-      isEmpty,
+      {
+        'listen': '',
+        'fake-ip-range6': '',
+        'fallback-filter': {'geoip-code': ''},
+      },
     );
   });
 
@@ -185,7 +189,6 @@ void main() {
       expect(baselineDns.overrideJson(baselineDnsOverrideKeys), {
         'enable': true,
         'enhanced-mode': 'fake-ip',
-        'default-nameserver': baselineDns.defaultNameserver,
         'nameserver': baselineDns.nameserver,
       });
     });

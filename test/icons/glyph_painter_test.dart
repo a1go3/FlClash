@@ -2,9 +2,9 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-import 'package:fl_clash/icons/icons.dart';
+import 'package:fl_clash/ui/icons/icons.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
 
 const _scale = 3;
 const _side = 24 * _scale;
@@ -14,7 +14,8 @@ final _glyphs = {
   'proxies': AppGlyphs.proxies,
   'profiles': AppGlyphs.profiles,
   'requests': AppGlyphs.requests,
-  'history': AppGlyphs.history,
+  'exchanges': AppGlyphs.exchanges,
+  'clock': AppGlyphs.clock,
   'connections': AppGlyphs.connections,
   'dns': AppGlyphs.dns,
   'resources': AppGlyphs.resources,
@@ -30,18 +31,20 @@ final _glyphs = {
   'caretDown': AppGlyphs.caretDown,
   'arrowUp': AppGlyphs.arrowUp,
   'arrowDown': AppGlyphs.arrowDown,
-  'scrollToTop': AppGlyphs.scrollToTop,
   'openExternal': AppGlyphs.openExternal,
   'undo': AppGlyphs.undo,
   'redo': AppGlyphs.redo,
   'sync': AppGlyphs.sync,
   'refresh': AppGlyphs.refresh,
   'reset': AppGlyphs.reset,
+  'autoCheckUpdate': AppGlyphs.autoCheckUpdate,
   'export': AppGlyphs.export,
   'upload': AppGlyphs.upload,
   'add': AppGlyphs.add,
+  'remove': AppGlyphs.remove,
   'addCircle': AppGlyphs.addCircle,
   'removeCircle': AppGlyphs.removeCircle,
+  'clearField': AppGlyphs.clearField,
   'close': AppGlyphs.close,
   'check': AppGlyphs.check,
   'checkDouble': AppGlyphs.checkDouble,
@@ -55,7 +58,6 @@ final _glyphs = {
   'dragHandle': AppGlyphs.dragHandle,
   'sort': AppGlyphs.sort,
   'filter': AppGlyphs.filter,
-  'sortAlpha': AppGlyphs.sortAlpha,
   'textShort': AppGlyphs.textShort,
   'wrap': AppGlyphs.wrap,
   'listAdd': AppGlyphs.listAdd,
@@ -69,21 +71,21 @@ final _glyphs = {
   'selectAll': AppGlyphs.selectAll,
   'deselect': AppGlyphs.deselect,
   'search': AppGlyphs.search,
-  'findReplace': AppGlyphs.findReplace,
-  'save': AppGlyphs.save,
+  'matchCase': AppGlyphs.matchCase,
+  'regex': AppGlyphs.regex,
   'importFile': AppGlyphs.importFile,
-  'file': AppGlyphs.file,
-  'cloud': AppGlyphs.cloud,
   'cloudDownload': AppGlyphs.cloudDownload,
   'cloudSync': AppGlyphs.cloudSync,
   'link': AppGlyphs.link,
   'send': AppGlyphs.send,
   'rules': AppGlyphs.rules,
+  'rulePresets': AppGlyphs.rulePresets,
   'code': AppGlyphs.code,
   'settings': AppGlyphs.settings,
   'sliders': AppGlyphs.sliders,
   'wrench': AppGlyphs.wrench,
   'toggle': AppGlyphs.toggle,
+  'toggleOn': AppGlyphs.toggleOn,
   'pin': AppGlyphs.pin,
   'eye': AppGlyphs.eye,
   'eyeOff': AppGlyphs.eyeOff,
@@ -99,15 +101,15 @@ final _glyphs = {
   'puzzle': AppGlyphs.puzzle,
   'customize': AppGlyphs.customize,
   'layers': AppGlyphs.layers,
+  'nodeGroup': AppGlyphs.nodeGroup,
   'sun': AppGlyphs.sun,
-  'moon': AppGlyphs.moon,
-  'themeAuto': AppGlyphs.themeAuto,
   'pureBlack': AppGlyphs.pureBlack,
   'palette': AppGlyphs.palette,
   'paintbrush': AppGlyphs.paintbrush,
   'eyedropper': AppGlyphs.eyedropper,
   'motion': AppGlyphs.motion,
   'blur': AppGlyphs.blur,
+  'liquidGlass': AppGlyphs.liquidGlass,
   'font': AppGlyphs.font,
   'textSize': AppGlyphs.textSize,
   'language': AppGlyphs.language,
@@ -119,8 +121,14 @@ final _glyphs = {
   'torchOff': AppGlyphs.torchOff,
   'torchAuto': AppGlyphs.torchAuto,
   'vpn': AppGlyphs.vpn,
+  'status': AppGlyphs.status,
+  'radar': AppGlyphs.radar,
+  'verified': AppGlyphs.verified,
+  'certificate': AppGlyphs.certificate,
+  'swap': AppGlyphs.swap,
   'shuffle': AppGlyphs.shuffle,
   'split': AppGlyphs.split,
+  'updateChannel': AppGlyphs.updateChannel,
   'speed': AppGlyphs.speed,
   'dataUsage': AppGlyphs.dataUsage,
   'memory': AppGlyphs.memory,
@@ -129,14 +137,8 @@ final _glyphs = {
   'broom': AppGlyphs.broom,
   'wifi': AppGlyphs.wifi,
   'wifiOff': AppGlyphs.wifiOff,
-  'networkCheck': AppGlyphs.networkCheck,
   'gavel': AppGlyphs.gavel,
   'appsList': AppGlyphs.appsList,
-  'layoutList': AppGlyphs.layoutList,
-  'layoutTabs': AppGlyphs.layoutTabs,
-  'columnsThree': AppGlyphs.columnsThree,
-  'columnsTwo': AppGlyphs.columnsTwo,
-  'columnsOne': AppGlyphs.columnsOne,
   'collapsed sidebar': AppGlyphs.sidebar(0),
   'expanded sidebar': AppGlyphs.sidebar(1),
   'play': AppGlyphs.playPause(0),
@@ -210,17 +212,24 @@ void main() {
     expect(_alphaAt(filled, 12, 13.1), greaterThan(0));
   });
 
+  test('a solid line grows with the lines as the glyph fills', () async {
+    const dot = Glyph([
+      GlyphCircle(12, 12, 2, role: GlyphRole.line, solid: true),
+    ]);
+    final outline = await _render(dot, 0);
+    final filled = await _render(dot, 1);
+
+    expect(_alphaAt(outline, 12, 14.2), 0);
+    expect(_alphaAt(filled, 12, 14.2), greaterThan(0));
+  });
+
   for (final MapEntry(key: name, value: glyph) in _glyphs.entries) {
     test('$name fills into a different shape than its outline', () async {
       final outline = await _render(glyph, 0);
       final filled = await _render(glyph, 1);
 
       expect(outline.any((channel) => channel != 0), isTrue);
-      if (glyph.shapes.any((shape) => !shape.solid)) {
-        expect(filled, isNot(outline));
-      } else {
-        expect(filled, outline, reason: 'solid shapes are already filled');
-      }
+      expect(filled, isNot(outline));
     });
 
     test('$name shows no detail midway', () async {

@@ -7,10 +7,6 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-env:
-  FLUTTER_VERSION: '3.47.6'
-  GO_VERSION: '1.27.1'
-
 jobs:
   build:
     name: ${{ matrix.platform }} ${{ matrix.arch }}
@@ -31,6 +27,15 @@ jobs:
         with:
           submodules: recursive
 
+      - name: Read build settings
+        shell: bash
+        run: |
+          workflow=.github/workflows/build.yaml
+          echo "FLUTTER_VERSION=$(sed -n "s/^  FLUTTER_VERSION: *'\(.*\)'/\1/p" "$workflow")" >> "$GITHUB_ENV"
+          echo "GO_VERSION=$(sed -n "s/^  GO_VERSION: *'\(.*\)'/\1/p" "$workflow")" >> "$GITHUB_ENV"
+          echo "CA_BUNDLE=$(sed -n 's/^ *CA_BUNDLE: *//p' "$workflow")" >> "$GITHUB_ENV"
+          echo "CA_BUNDLE_SHA256=$(sed -n 's/^ *CA_BUNDLE_SHA256: *//p' "$workflow")" >> "$GITHUB_ENV"
+
       - name: Setup Go
         uses: actions/setup-go@v5
         with:
@@ -41,7 +46,7 @@ jobs:
         uses: Swatinem/rust-cache@v2
         with:
           key: fork-${{ matrix.platform }}-${{ matrix.arch }}
-          workspaces: services/helper
+          workspaces: plugins/rust_api/rust
           cache-directories: .dart_tool/hooks_runner
 
       - name: Enable git long paths (Windows)
@@ -51,7 +56,7 @@ jobs:
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          channel: master
+          channel: stable
           flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
 
@@ -70,15 +75,19 @@ jobs:
         if: matrix.platform == 'macos' && matrix.arch == 'amd64'
         run: plutil -replace FLTEnableImpeller -bool NO macos/Runner/Info.plist
 
-      - name: Test the Go core fingerprints
-        working-directory: core
+      - name: Apply the fork's Core patches
         shell: bash
-        env:
-          CGO_ENABLED: 0
-        run: go test -count=1 -run TestBrowserFingerprintsOfferPostQuantumKeyShare -v .
+        run: bash .github/fork/apply.sh . --core-only
+
+      - name: Fetch CA certificates
+        shell: bash
+        run: |
+          bundle=core/Clash.Meta/component/ca/ca-certificates.crt
+          curl -fsSL --retry 3 -o "$bundle" "https://curl.se/ca/$CA_BUNDLE"
+          echo "$CA_BUNDLE_SHA256  $bundle" | sha256sum -c -
 
       - name: Setup
-        run: dart setup.dart ${{ matrix.platform }} --env stable -v
+        run: dart tool/package.dart ${{ matrix.platform }} --env stable -v
 
       - name: Upload
         uses: actions/upload-artifact@v4

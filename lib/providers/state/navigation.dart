@@ -10,11 +10,17 @@ NavigationItemsState navigationItemsState(Ref ref) {
     currentGroupsStateProvider.select((state) => state.value.isNotEmpty),
   );
   final isInit = ref.watch(initProvider);
+  final capturing =
+      rsFeature &&
+      ref.watch(
+        patchClashConfigProvider.select((state) => state.mitm.capturesHttp),
+      );
   return NavigationItemsState(
     value:
         navigationPort?.getItems(
           openLogs: openLogs,
           hasProxies: !isInit ? hasProfiles : hasProxies,
+          capturing: capturing,
         ) ??
         const [],
   );
@@ -110,23 +116,6 @@ MoreToolsSelectorState moreToolsSelectorState(Ref ref) {
 }
 
 @riverpod
-bool isCurrentPage(
-  Ref ref,
-  PageLabel pageLabel, {
-  bool Function(PageLabel pageLabel, ViewMode viewMode)? handler,
-}) {
-  final currentPageLabel = ref.watch(currentPageLabelProvider);
-  if (pageLabel == currentPageLabel) {
-    return true;
-  }
-  if (handler != null) {
-    final viewMode = ref.watch(viewModeProvider);
-    return handler(currentPageLabel, viewMode);
-  }
-  return false;
-}
-
-@riverpod
 double overlayTopOffset(Ref ref) {
   final isMobileView = ref.watch(isMobileViewProvider);
   final version = ref.watch(versionProvider);
@@ -137,5 +126,6 @@ double overlayTopOffset(Ref ref) {
     version: version,
     isMobileView: isMobileView,
   );
-  return pageToolbarHeight + (showsHeader ? kHeaderHeight : 0);
+  // The window controls over a page sit within its app bar.
+  return (showsHeader ? kHeaderHeight : 0) + bannerBarClearance;
 }

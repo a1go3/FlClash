@@ -2,12 +2,13 @@ package core
 
 import (
 	"context"
-	"errors"
+	"slices"
 	"sync/atomic"
 	"time"
 
 	"github.com/metacubex/mihomo/common/utils"
 	"github.com/metacubex/mihomo/constant"
+	"github.com/metacubex/mihomo/tunnel"
 )
 
 const (
@@ -40,9 +41,8 @@ func currentTestURL() string {
 }
 
 const (
-	delayTimedOut     int32 = -1
-	delayFailed       int32 = -2
-	delayHelloStalled int32 = -3
+	delayTimedOut int32 = -1
+	delayFailed   int32 = -2
 )
 
 func delayValue(delay uint16, timedOut bool) int32 {
@@ -85,7 +85,10 @@ func handleTestDelay(params *TestDelayParams) *Delay {
 		return result
 	}
 
-	timeout := timeoutFromMillis(params.Timeout, defaultDelayTestTimeout)
+	timeout, configured := configuredTestTimeout(proxy.Name(), url)
+	if !configured {
+		timeout = timeoutFromMillis(params.Timeout, defaultDelayTestTimeout)
+	}
 	if !delayTestSlots.acquireWithin(context.Background(), timeout) {
 		return nil
 	}
@@ -98,15 +101,28 @@ func handleTestDelay(params *TestDelayParams) *Delay {
 		delay = 0
 	}
 	result.Value = delayValue(delay, ctx.Err() != nil)
-	if isHelloStall(err) {
-		result.Value = delayHelloStalled
-	}
 	return result
 }
 
-// The fork's core patch marks a REALITY ClientHello that got no answer; matching
-// the method rather than the type keeps this building against a stock core.
-func isHelloStall(err error) bool {
-	var stall interface{ HandshakeStalled() bool }
-	return errors.As(err, &stall) && stall.HandshakeStalled()
+type testTimeoutProvider interface {
+	TestTimeout(url string) (time.Duration, bool)
+}
+
+// The longest stands, so no scheduled check passes a node the manual test fails.
+func configuredTestTimeout(name, url string) (time.Duration, bool) {
+	var longest time.Duration
+	for _, pd := range tunnel.ProvidersSnapshot() {
+		timed, ok := pd.(testTimeoutProvider)
+		if !ok {
+			continue
+		}
+		timeout, ok := timed.TestTimeout(url)
+		if !ok || timeout <= longest {
+			continue
+		}
+		if slices.ContainsFunc(pd.Proxies(), func(p constant.Proxy) bool { return p.Name() == name }) {
+			longest = timeout
+		}
+	}
+	return longest, longest > 0
 }

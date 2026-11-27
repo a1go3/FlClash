@@ -1,21 +1,24 @@
 library;
 
-import 'package:collection/collection.dart';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
-import 'package:fl_clash/icons/icons.dart';
 import 'package:fl_clash/models/clash_config.dart';
 import 'package:fl_clash/state.dart';
+import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/widgets/widgets.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+
+import 'form_page.dart';
+import 'form_row.dart';
 
 const _ruleRowVerticalPadding = 7.0;
 
 /// Rule lists run to thousands of rows, so a rule row is padded tighter than
 /// other list rows.
 double get ruleItemHeight =>
-    globalState.measure.listTitleHeight +
-    globalState.measure.listSubtitleHeight +
+    globalState.measure.listTitleHeight() +
+    globalState.measure.listSubtitleHeight() +
     2 * _ruleRowVerticalPadding;
 
 class RuleItem extends StatelessWidget {
@@ -26,33 +29,39 @@ class RuleItem extends StatelessWidget {
   final bool isSelected;
   final bool isEditing;
   final Rule rule;
-  final bool hasMatch;
-  final void Function() onSelected;
-  final void Function(Rule rule) onEdit;
+
+  /// Without it the row has no selection checkbox.
+  final void Function()? onSelected;
+  final void Function(Rule rule)? onEdit;
   final String? Function(Rule rule)? invalidMessageOf;
 
   const RuleItem({
     super.key,
-    required this.isSelected,
+    this.isSelected = false,
     required this.rule,
-    required this.onSelected,
-    required this.onEdit,
+    this.onSelected,
+    this.onEdit,
     this.invalidMessageOf,
     this.isEditing = false,
-    this.hasMatch = false,
   });
 
   ({bool invalid, Color? color, String? message}) _checkInvalid(
     BuildContext context,
   ) {
     final message = invalidMessageOf?.call(rule);
+    if (rule.customExit) {
+      return (
+        invalid: false,
+        color: context.colorScheme.tertiary,
+        message: null,
+      );
+    }
     if (message == null && rule.ruleAction != RuleAction.SUB_RULE) {
       final ruleTarget = (rule.ruleTarget ?? '').toUpperCase();
       final color = switch (ruleTarget) {
         'DIRECT' || 'COMPATIBLE' => context.colorScheme.success,
         'REJECT' || 'REJECT-DROP' => context.colorScheme.warning,
         'PASS' || 'PASS-RULE' || 'GLOBAL' => context.colorScheme.tertiary,
-        'MATCH' when hasMatch => context.colorScheme.tertiary,
         _ => null,
       };
       if (color != null) {
@@ -68,11 +77,11 @@ class RuleItem extends StatelessWidget {
   }
 
   Widget _buildInfoWidget(BuildContext context, String? message) {
-    return CommonMinIconButtonTheme(
+    return MinIconButtonTheme(
       child: IconButton(
         tooltip: context.appLocalizations.tip,
         onPressed: () {
-          dialogs.showMessage(
+          dialogs.showAlert(
             message: TextSpan(
               text:
                   message ??
@@ -88,7 +97,7 @@ class RuleItem extends StatelessWidget {
         icon: GlyphIcon(
           AppGlyphs.info,
           fill: 1,
-          size: 16.ap,
+          size: 16.ap(context),
           color: context.colorScheme.error,
         ),
       ),
@@ -99,6 +108,67 @@ class RuleItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final checkResult = _checkInvalid(context);
     final invalid = checkResult.invalid;
+    final title = Center(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final labelStyle = DefaultTextStyle.of(context).style.toJetBrainsMono;
+          final actionWidth = globalState.measure
+              .computeTextSize(Text(rule.ruleAction.value, style: labelStyle))
+              .width;
+          final maxWidth = constraints.maxWidth;
+          final targetMaxWidth = (maxWidth - _labelTargetGap - actionWidth)
+              .clamp(
+                maxWidth * _targetMinWidthFactor,
+                maxWidth * _targetMaxWidthFactor,
+              );
+          return Row(
+            mainAxisSize: MainAxisSize.max,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(
+                child: _RuleItemLabel(rule: rule, style: labelStyle),
+              ),
+              const SizedBox(width: _labelTargetGap),
+              ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: targetMaxWidth),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (invalid) _buildInfoWidget(context, checkResult.message),
+                    if (rule.realTarget != null)
+                      Flexible(
+                        child: TooltipText(
+                          text: Text(
+                            rule.realTarget!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTextStyle.subheadline
+                                .of(context)
+                                .toJetBrainsMono
+                                .copyWith(color: checkResult.color),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+    final onSelected = this.onSelected;
+    final onEdit = this.onEdit;
+    if (onSelected == null) {
+      return DecorationListItem(
+        minVerticalPadding: 0,
+        horizontalTitleGap: 0,
+        invalid: invalid,
+        title: title,
+        onPressed: onEdit == null ? null : () => onEdit(rule),
+      );
+    }
     return SelectedDecorationListItem(
       minVerticalPadding: 0,
       isSelected: isSelected,
@@ -108,66 +178,9 @@ class RuleItem extends StatelessWidget {
       onSelected: () {
         onSelected();
       },
-      title: Center(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final labelStyle = DefaultTextStyle.of(
-              context,
-            ).style.toJetBrainsMono;
-            final actionWidth = globalState.measure
-                .computeTextSize(Text(rule.ruleAction.name, style: labelStyle))
-                .width;
-            final maxWidth = constraints.maxWidth;
-            final targetMaxWidth = (maxWidth - _labelTargetGap - actionWidth)
-                .clamp(
-                  maxWidth * _targetMinWidthFactor,
-                  maxWidth * _targetMaxWidthFactor,
-                );
-            return Row(
-              mainAxisSize: MainAxisSize.max,
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Expanded(
-                  child: _RuleItemLabel(rule: rule, style: labelStyle),
-                ),
-                const SizedBox(width: _labelTargetGap),
-                ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: targetMaxWidth),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (invalid)
-                        _buildInfoWidget(context, checkResult.message),
-                      if (rule.realTarget != null)
-                        Flexible(
-                          child: TooltipText(
-                            text: Text(
-                              hasMatch &&
-                                      rule.realTarget!.toUpperCase() ==
-                                          RuleAction.MATCH.value
-                                  ? context.appLocalizations.matchTarget
-                                  : rule.realTarget!,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: context
-                                  .textTheme
-                                  .bodyMedium
-                                  ?.toJetBrainsMono
-                                  .copyWith(color: checkResult.color),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ],
-            );
-          },
-        ),
-      ),
+      title: title,
       onPressed: () {
-        onEdit(rule);
+        onEdit?.call(rule);
       },
     );
   }
@@ -188,7 +201,7 @@ class _RuleItemLabel extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          rule.ruleAction.name,
+          rule.ruleAction.value,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: style,
@@ -200,7 +213,7 @@ class _RuleItemLabel extends StatelessWidget {
                 content,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: context.listSubtitleStyle?.toJetBrainsMono.copyWith(
+                style: context.listSubtitleStyle.toJetBrainsMono.copyWith(
                   color: style.color?.opacity60,
                 ),
               ),
@@ -231,7 +244,7 @@ class RuleStatusItem extends StatelessWidget {
           rule.rawValue,
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
-          style: context.textTheme.bodyMedium?.toJetBrainsMono,
+          style: AppTextStyle.subheadline.of(context).toJetBrainsMono,
         ),
       ),
       trailing: Switch(value: status, onChanged: onChange),
@@ -242,291 +255,248 @@ class RuleStatusItem extends StatelessWidget {
   }
 }
 
-class AddOrEditRuleDialog extends StatefulWidget {
+enum _RuleField { content, target, exit }
+
+typedef _Target = ({String name, bool exit});
+
+const _Target _newExit = (name: '', exit: true);
+
+class RuleForm extends StatefulWidget {
   final Rule? rule;
 
-  const AddOrEditRuleDialog({super.key, this.rule});
+  /// The custom exits other added rules already go to.
+  final Iterable<String> exits;
+
+  const RuleForm({super.key, this.rule, this.exits = const []});
 
   @override
-  State<AddOrEditRuleDialog> createState() => _AddOrEditRuleDialogState();
+  State<RuleForm> createState() => _RuleFormState();
 }
 
-class _AddOrEditRuleDialogState extends State<AddOrEditRuleDialog> {
+class _RuleFormState extends State<RuleForm> {
   late RuleAction _ruleAction;
-  String _ruleTarget = '';
-  final _ruleTargetController = TextEditingController();
-  final _contentController = TextEditingController();
-  bool _noResolve = false;
-  bool _src = false;
-  List<DropdownMenuEntry> _targetItems = [];
-  final _formKey = GlobalKey<FormState>();
-
-  bool _initialized = false;
+  late _Target _target;
+  late final TextEditingController _contentController;
+  final _exitController = TextEditingController();
+  late bool _noResolve;
+  late bool _src;
+  bool _attempted = false;
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (_initialized) {
-      return;
-    }
-    _initialized = true;
-    _initState();
-  }
-
-  void _initState() {
-    _targetItems = [
-      ...RuleTarget.ruleTargetNames.map(
-        (item) => DropdownMenuEntry(value: item, label: item),
-      ),
-      DropdownMenuEntry(
-        value: RuleAction.MATCH.value,
-        label: context.appLocalizations.matchTarget,
-      ),
-    ];
+  void initState() {
+    super.initState();
     final rule = widget.rule;
-    if (rule != null) {
-      _ruleAction = rule.ruleAction;
-      _contentController.text = rule.content ?? '';
-      _selectTarget(rule.ruleTarget ?? '');
-      _noResolve = rule.noResolve;
-      _src = rule.src;
-      return;
-    }
-    _ruleAction = RuleAction.addedRuleActions.first;
-    if (_targetItems.isNotEmpty) {
-      _selectTarget(_targetItems.first.value);
-    }
-  }
-
-  void _selectTarget(String value) {
-    _ruleTarget = value;
-    _ruleTargetController.text =
-        _targetItems.firstWhereOrNull((item) => item.value == value)?.label ??
-        value;
-  }
-
-  @override
-  void didUpdateWidget(AddOrEditRuleDialog oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.rule != widget.rule) {
-      _initState();
-    }
+    _ruleAction = rule?.ruleAction ?? RuleAction.addedRuleActions.first;
+    _target = (
+      name: rule?.ruleTarget ?? RuleTarget.ruleTargetNames.first,
+      exit: rule?.customExit ?? false,
+    );
+    _contentController = TextEditingController(text: rule?.content);
+    _noResolve = rule?.noResolve ?? false;
+    _src = rule?.src ?? false;
   }
 
   @override
   void dispose() {
-    _ruleTargetController.dispose();
     _contentController.dispose();
+    _exitController.dispose();
     super.dispose();
   }
 
+  ({_RuleField field, String message})? _issue() {
+    final appLocalizations = context.appLocalizations;
+    final content = _contentController.text;
+    if (content.isEmpty) {
+      return (
+        field: _RuleField.content,
+        message: appLocalizations.emptyTip(appLocalizations.content),
+      );
+    }
+    final payloadError = Rule(
+      ruleAction: _ruleAction,
+      content: content,
+    ).payloadError;
+    if (payloadError != null) {
+      return (
+        field: _RuleField.content,
+        message: payloadError.getMessage(context),
+      );
+    }
+    if (_target == _newExit) {
+      final name = _exitController.text.trim();
+      if (name.isEmpty) {
+        return (
+          field: _RuleField.exit,
+          message: appLocalizations.emptyTip(appLocalizations.name),
+        );
+      }
+      if (RuleTarget.ruleTargets.contains(name)) {
+        return (
+          field: _RuleField.exit,
+          message: appLocalizations.existsTip(appLocalizations.name),
+        );
+      }
+    } else if (_target.name.isEmpty) {
+      return (
+        field: _RuleField.target,
+        message: appLocalizations.splitStrategyNotEmpty,
+      );
+    }
+    return null;
+  }
+
   void _handleSubmit() {
-    final res = _formKey.currentState?.validate();
-    if (res == false) {
+    if (_issue() != null) {
+      setState(() {
+        _attempted = true;
+      });
       return;
     }
-    final rule = Rule(
-      id: widget.rule?.id ?? snowflake.id,
-      ruleAction: _ruleAction,
-      content: _contentController.text,
-      ruleTarget: _ruleTarget,
-      noResolve: _noResolve,
-      src: _src,
+    final target = _target == _newExit
+        ? (name: _exitController.text.trim(), exit: true)
+        : _target;
+    Navigator.of(context).pop(
+      (widget.rule ?? Rule(id: snowflake.id)).copyWith(
+        ruleAction: _ruleAction,
+        content: _contentController.text,
+        ruleTarget: target.name,
+        customExit: target.exit,
+        noResolve: _noResolve,
+        src: _src,
+      ),
     );
-    Navigator.of(context).pop(rule);
+  }
+
+  String _targetLabel(_Target target) =>
+      target == _newExit ? context.appLocalizations.customExit : target.name;
+
+  void _handleTarget(_Target target) {
+    setState(() {
+      _target = target;
+    });
+  }
+
+  Widget _buildSwitchRow({
+    required String title,
+    required bool value,
+    required ValueChanged<bool> onChanged,
+  }) {
+    return FormRow(
+      title: title,
+      onPressed: () => onChanged(!value),
+      trailing: Switch(value: value, onChanged: onChanged),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final appLocalizations = context.appLocalizations;
-    return CommonDialog(
+    final issue = _attempted ? _issue() : null;
+    final basic = [
+      for (final name in RuleTarget.ruleTargetNames) (name: name, exit: false),
+    ];
+    final exits = [
+      for (final name in {
+        ...widget.exits,
+        if (_target.exit && _target != _newExit) _target.name,
+      })
+        (name: name, exit: true),
+    ];
+    final targets = [...basic, ...exits, _newExit];
+    return FormPage(
       title: widget.rule != null
           ? appLocalizations.editRule
           : appLocalizations.addRule,
-      actions: [
-        TextButton(
-          onPressed: _handleSubmit,
-          child: Text(appLocalizations.confirm),
-        ),
-      ],
-      child: DropdownMenuTheme(
-        data: DropdownMenuThemeData(
-          inputDecorationTheme: InputDecorationTheme(
-            border: AppShape.input,
-            labelStyle: context.textTheme.bodyLarge?.copyWith(
-              overflow: TextOverflow.ellipsis,
+      onSave: _handleSubmit,
+      error: issue?.message,
+      children: [
+        generateSection(
+          title: appLocalizations.basicInfo,
+          items: [
+            ListItem<RuleAction>.options(
+              title: Text(appLocalizations.proxyType),
+              options: RuleAction.addedRuleActions,
+              value: _ruleAction,
+              textBuilder: (action) => action.value,
+              onChanged: (action) {
+                setState(() {
+                  _ruleAction = action;
+                });
+              },
             ),
-          ),
-        ),
-        child: Form(
-          key: _formKey,
-          child: LayoutBuilder(
-            builder: (_, constraints) {
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  ElasticButton(
-                    child: FilledButton.tonal(
-                      onPressed: () async {
-                        _ruleAction =
-                            await dialogs.showCommonDialog<RuleAction>(
-                              context: context,
-                              child: OptionsDialog<RuleAction>(
-                                title: appLocalizations.ruleName,
-                                options: RuleAction.addedRuleActions,
-                                textBuilder: (item) => item.value,
-                                value: _ruleAction,
-                              ),
-                            ) ??
-                            _ruleAction;
-                        setState(() {});
-                      },
-                      child: Text(_ruleAction.value),
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-                  _RuleContentField(
-                    controller: _contentController,
-                    onSubmitted: _handleSubmit,
-                  ),
-                  const SizedBox(height: 24),
-                  _RuleTargetField(
-                    controller: _ruleTargetController,
-                    entries: _targetItems,
-                    onSelected: (value) {
-                      if (value != null) {
-                        _selectTarget(value);
-                      }
-                    },
-                  ),
-                  if (_ruleAction.hasParams) ...[
-                    const SizedBox(height: 20),
-                    Wrap(
-                      spacing: 8,
-                      children: [
-                        _RuleFlagChip(
-                          label: appLocalizations.sourceIp,
-                          isSelected: _src,
-                          onPressed: () {
-                            setState(() {
-                              _src = !_src;
-                            });
-                          },
-                        ),
-                        _RuleFlagChip(
-                          label: appLocalizations.noResolve,
-                          isSelected: _noResolve,
-                          onPressed: () {
-                            setState(() {
-                              _noResolve = !_noResolve;
-                            });
-                          },
-                        ),
-                      ],
-                    ),
+            FormRow(
+              title: appLocalizations.content,
+              invalid: issue?.field == _RuleField.content,
+              trailing: FormRowTextField(
+                controller: _contentController,
+                hintText: appLocalizations.inputRuleContent,
+                autocorrect: false,
+                inputFormatters: TextInputLimits.limit(TextInputLimits.rule),
+                onChanged: (_) {
+                  if (_attempted) {
+                    setState(() {});
+                  }
+                },
+                onFieldSubmitted: (_) => _handleSubmit(),
+              ),
+            ),
+            ListItem<_Target>.options(
+              title: Text(appLocalizations.splitStrategy),
+              options: [if (!targets.contains(_target)) _target, ...targets],
+              value: _target,
+              textBuilder: _targetLabel,
+              sectionStarts: {?exits.firstOrNull, _newExit},
+              onChanged: _handleTarget,
+            ),
+            if (_target == _newExit)
+              FormRow(
+                title: appLocalizations.name,
+                invalid: issue?.field == _RuleField.exit,
+                trailing: FormRowTextField(
+                  controller: _exitController,
+                  hintText: appLocalizations.inputExitName,
+                  autofocus: true,
+                  autocorrect: false,
+                  inputFormatters: [
+                    FilteringTextInputFormatter.singleLineFormatter,
+                    FilteringTextInputFormatter.deny(','),
+                    ...TextInputLimits.limit(TextInputLimits.name),
                   ],
-                  const SizedBox(height: 20),
-                ],
-              );
-            },
-          ),
+                  onChanged: (_) {
+                    if (_attempted) {
+                      setState(() {});
+                    }
+                  },
+                  onFieldSubmitted: (_) => _handleSubmit(),
+                ),
+              ),
+          ],
         ),
-      ),
-    );
-  }
-}
-
-class _RuleContentField extends StatelessWidget {
-  const _RuleContentField({
-    required this.controller,
-    required this.onSubmitted,
-  });
-
-  final TextEditingController controller;
-  final VoidCallback onSubmitted;
-
-  @override
-  Widget build(BuildContext context) {
-    final appLocalizations = context.appLocalizations;
-    return TextFormField(
-      keyboardType: TextInputType.text,
-      inputFormatters: TextInputLimits.limit(TextInputLimits.rule),
-      onFieldSubmitted: (_) {
-        onSubmitted();
-      },
-      controller: controller,
-      decoration: InputDecoration(labelText: appLocalizations.content),
-      validator: (_) {
-        if (controller.text.isEmpty) {
-          return appLocalizations.emptyTip(appLocalizations.content);
-        }
-        return null;
-      },
-    );
-  }
-}
-
-class _RuleTargetField extends StatelessWidget {
-  const _RuleTargetField({
-    required this.controller,
-    required this.entries,
-    required this.onSelected,
-  });
-
-  final TextEditingController controller;
-  final List<DropdownMenuEntry> entries;
-  final ValueChanged<String?> onSelected;
-
-  @override
-  Widget build(BuildContext context) {
-    final appLocalizations = context.appLocalizations;
-    return FormField<String>(
-      validator: (_) {
-        if (controller.text.isEmpty) {
-          return appLocalizations.emptyTip(appLocalizations.ruleTarget);
-        }
-        return null;
-      },
-      builder: (filed) {
-        return DropdownMenu(
-          controller: controller,
-          label: Text(appLocalizations.ruleTarget),
-          width: 200,
-          menuHeight: 250,
-          enableFilter: false,
-          enableSearch: false,
-          trailingIcon: const GlyphIcon(AppGlyphs.chevronDown, size: 20),
-          selectedTrailingIcon: const GlyphIcon(AppGlyphs.chevronUp, size: 20),
-          dropdownMenuEntries: entries,
-          onSelected: (value) => onSelected(value as String?),
-          errorText: filed.errorText,
-        );
-      },
-    );
-  }
-}
-
-class _RuleFlagChip extends StatelessWidget {
-  const _RuleFlagChip({
-    required this.label,
-    required this.isSelected,
-    required this.onPressed,
-  });
-
-  final String label;
-  final bool isSelected;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    return CommonCard(
-      radius: AppCorner.sm,
-      isSelected: isSelected,
-      onPressed: onPressed,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-        child: Text(label, style: context.textTheme.bodyMedium),
-      ),
+        if (_ruleAction.hasParams)
+          generateSection(
+            title: appLocalizations.additionalParameters,
+            items: [
+              _buildSwitchRow(
+                title: appLocalizations.noResolveHostname,
+                value: _noResolve,
+                onChanged: (value) {
+                  setState(() {
+                    _noResolve = value;
+                  });
+                },
+              ),
+              _buildSwitchRow(
+                title: appLocalizations.matchSourceIp,
+                value: _src,
+                onChanged: (value) {
+                  setState(() {
+                    _src = value;
+                  });
+                },
+              ),
+            ],
+          ),
+      ],
     );
   }
 }

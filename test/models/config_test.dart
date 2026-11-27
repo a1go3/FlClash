@@ -4,7 +4,7 @@ import 'dart:io';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:prism_ui/prism_ui.dart';
 import 'package:test/test.dart';
 
 T roundTrip<T>(
@@ -97,9 +97,8 @@ void main() {
               GeoResource.GEOSITE: 'https://example.com/geosite.dat',
             },
           ).toUpdateParams(
-            bypassPrivateRoute: false,
             authentication: const [],
-            skipCertVerify: false,
+            options: const CoreOptions(testUrl: ''),
           );
 
       final json = jsonDecode(jsonEncode(params)) as Map<String, Object?>;
@@ -109,15 +108,25 @@ void main() {
       });
     });
 
-    test('toUpdateParams sends skipCertVerify under skip-cert-verify', () {
+    test('toUpdateParams sends the Core options under options', () {
       final params = const PatchClashConfig().toUpdateParams(
-        bypassPrivateRoute: false,
         authentication: const [],
-        skipCertVerify: true,
+        options: const CoreOptions(
+          testUrl: 'http://t',
+          skipCertVerify: true,
+          delayTestTimeout: 5000,
+          mitmCapture: true,
+        ),
       );
 
       final json = jsonDecode(jsonEncode(params)) as Map<String, Object?>;
-      expect(json['skip-cert-verify'], isTrue);
+      expect(json['options'], {
+        'test-url': 'http://t',
+        'skip-cert-verify': true,
+        'delay-test-timeout': 5000,
+        'mitm-capture': true,
+      });
+      expect(json, isNot(contains('mitm')));
     });
   });
 
@@ -134,14 +143,13 @@ void main() {
       expect(restored.autoRun, false);
       expect(restored.openLogs, false);
       expect(restored.closeConnections, true);
-      expect(restored.tabAnimation, TabAnimation.slide);
+      expect(restored.tabAnimation, TabAnimation.fade);
       expect(restored.autoCheckUpdate, true);
       expect(restored.sidebarExpanded, true);
       expect(restored.minimizeOnExit, true);
       expect(restored.restoreStrategy, RestoreStrategy.compatible);
       expect(restored.userAgents, defaultUserAgents);
       expect(restored.filters, defaultFilters);
-      expect(restored.testUrl, defaultTestUrl);
     });
 
     test('a saved outboundModeV2 card folds into outboundMode', () {
@@ -149,6 +157,7 @@ void main() {
         'dashboardWidgets': ['networkSpeed', 'outboundModeV2', 'outboundMode'],
       });
       expect(restored.dashboardWidgets, [
+        DashboardWidget.currentOutbound,
         DashboardWidget.networkSpeed,
         DashboardWidget.outboundMode,
       ]);
@@ -157,8 +166,91 @@ void main() {
         'dashboardWidgets': ['outboundModeV2', 'trafficUsage'],
       });
       expect(alone.dashboardWidgets, [
+        DashboardWidget.currentOutbound,
         DashboardWidget.outboundMode,
-        DashboardWidget.trafficUsage,
+        DashboardWidget.networkSpeed,
+      ]);
+    });
+
+    test('the traffic usage card folds into the network speed one', () {
+      final restored = AppSettingProps.fromJson({
+        'dashboardWidgets': ['currentOutbound', 'trafficUsage', 'profiles'],
+      });
+      expect(restored.dashboardWidgets, [
+        DashboardWidget.currentOutbound,
+        DashboardWidget.networkSpeed,
+        DashboardWidget.profiles,
+      ]);
+
+      final both = AppSettingProps.fromJson({
+        'dashboardWidgets': ['currentOutbound', 'networkSpeed', 'trafficUsage'],
+      });
+      expect(both.dashboardWidgets, [
+        DashboardWidget.currentOutbound,
+        DashboardWidget.networkSpeed,
+      ]);
+    });
+
+    test('the old default dashboard becomes the new one', () {
+      final restored = AppSettingProps.fromJson({
+        'dashboardWidgets': [
+          'intranetIp',
+          'networkSpeed',
+          'systemProxyButton',
+          'tunButton',
+          'outboundModeV2',
+          'networkDetection',
+          'trafficUsage',
+        ],
+      });
+      expect(restored.dashboardWidgets, defaultDashboardWidgets);
+    });
+
+    test('an old dashboard emptied of cards keeps only the current '
+        'outbound', () {
+      for (final saved in [
+        <String>[],
+        ['runTime'],
+      ]) {
+        final restored = AppSettingProps.fromJson({'dashboardWidgets': saved});
+        expect(restored.dashboardWidgets, [DashboardWidget.currentOutbound]);
+      }
+    });
+
+    test('the outbound IP card left its place to the intranet one', () {
+      final restored = AppSettingProps.fromJson({
+        'dashboardWidgets': [
+          'currentOutbound',
+          'networkDetection',
+          'profiles',
+          'intranetIp',
+        ],
+      });
+      expect(restored.dashboardWidgets, [
+        DashboardWidget.currentOutbound,
+        DashboardWidget.intranetIp,
+        DashboardWidget.profiles,
+      ]);
+    });
+
+    test('a changed old dashboard keeps its cards behind the current '
+        'outbound', () {
+      final restored = AppSettingProps.fromJson({
+        'dashboardWidgets': [
+          'profiles',
+          'connections',
+          'requests',
+          'runTime',
+          'tunButton',
+          'vpnButton',
+        ],
+      });
+      expect(restored.dashboardWidgets, [
+        DashboardWidget.currentOutbound,
+        DashboardWidget.profiles,
+        DashboardWidget.connectionStats,
+        DashboardWidget.networkTakeover,
+        DashboardWidget.vpnButton,
       ]);
     });
 
@@ -179,7 +271,6 @@ void main() {
         onlyStatisticsProxy: true,
         autoLaunch: true,
         closeConnections: false,
-        testUrl: 'https://custom.test',
         userAgents: ['CustomUA/1.0'],
         filters: [Filter(label: 'Asia', regex: 'hk`jp')],
       );
@@ -191,7 +282,6 @@ void main() {
       expect(restored.onlyStatisticsProxy, true);
       expect(restored.autoLaunch, true);
       expect(restored.closeConnections, false);
-      expect(restored.testUrl, 'https://custom.test');
       expect(restored.userAgents, ['CustomUA/1.0']);
       expect(restored.filters, [const Filter(label: 'Asia', regex: 'hk`jp')]);
     });
@@ -275,10 +365,10 @@ void main() {
       expect(props.width, 0);
     });
 
-    test('size extension defaults to 680x580 when empty', () {
+    test('size extension falls back to the default window size', () {
       const props = WindowProps();
-      expect(props.size.width, 680);
-      expect(props.size.height, 580);
+      expect(props.savedSize, isNull);
+      expect(props.size, defaultWindowSize);
     });
 
     test('size extension uses actual values', () {
@@ -337,9 +427,27 @@ void main() {
       expect(props.systemProxy, true);
       expect(props.bypassDomain, defaultBypassDomain);
       expect(props.bypassPrivateRoute, true);
-      expect(props.autoSetSystemDns, true);
       expect(props.appendSystemDns, false);
     });
+
+    test(
+      'the default bypass covers 172.16.0.0/12 and no public 172 address',
+      () {
+        bool bypassed(String host) => defaultBypassDomain.any(
+          (pattern) => RegExp(
+            '^${RegExp.escape(pattern).replaceAll(r'\*', '.*')}\$',
+          ).hasMatch(host),
+        );
+
+        for (var octet = 0; octet < 256; octet++) {
+          expect(
+            bypassed('172.$octet.1.1'),
+            octet >= 16 && octet < 32,
+            reason: '172.$octet.1.1',
+          );
+        }
+      },
+    );
 
     test('round-trip with custom values', () {
       const props = NetworkProps(
@@ -354,6 +462,139 @@ void main() {
     });
   });
 
+  group('Mitm', () {
+    test('speaks the keys of the Core MITM config', () {
+      const props = Mitm(
+        enable: true,
+        hostname: ['*.example.com'],
+        skipServerCertVerify: true,
+        autoQuicBlock: false,
+        h2: true,
+        decryptUntrusted: true,
+        trustedFingerprint: 'AB:CD',
+        capture: true,
+        captureEntries: 5000,
+      );
+
+      final json = jsonDecode(jsonEncode(props)) as Map<String, Object?>;
+
+      expect(json, {
+        'enable': true,
+        'hostname': ['*.example.com'],
+        'skip-server-cert-verify': true,
+        'auto-quic-block': false,
+        'h2': true,
+        'decrypt-untrusted': true,
+        'trusted-fingerprint': 'AB:CD',
+        'capture': true,
+        'capture-entries': 5000,
+      });
+      expect(Mitm.fromJson(json), props);
+    });
+
+    group('the Core section', () {
+      test('decrypts HTTPS only with the CA this device trusts', () {
+        expect(defaultMitm.coreJson(const MitmRules())['decrypt-tls'], isFalse);
+
+        final trusted = const Mitm(
+          trustedFingerprint: 'AB:CD',
+        ).coreJson(const MitmRules());
+
+        expect(trusted['decrypt-tls'], isTrue);
+        expect(trusted['ca-fingerprint'], 'AB:CD');
+        expect(trusted, isNot(contains('trusted-fingerprint')));
+        expect(trusted, isNot(contains('decrypt-untrusted')));
+      });
+
+      test('bounds what decryption holds with the keys the Core reads', () {
+        final limits =
+            defaultMitm.coreJson(const MitmRules())['limits']
+                as Map<String, Object?>;
+
+        expect(limits['max-body-size'], 4 << 20);
+        expect(
+          {
+            'max-body-size',
+            'body-buffer',
+            'certificate-cache',
+            'max-sessions',
+            'script-concurrency',
+            'script-memory',
+            'capture-entries',
+            'capture-bytes',
+          }.containsAll(limits.keys),
+          isTrue,
+        );
+      });
+
+      test('the capture limit reaches the Core among the limits', () {
+        final json = const Mitm(
+          captureEntries: 5000,
+        ).coreJson(const MitmRules());
+
+        expect(json, isNot(contains('capture-entries')));
+        expect((json['limits'] as Map)['capture-entries'], 5000);
+        expect(
+          (defaultMitm.coreJson(const MitmRules())['limits']
+              as Map)['capture-entries'],
+          2000,
+        );
+      });
+
+      test('decrypts with any CA for the LAN', () {
+        final json = const Mitm(
+          decryptUntrusted: true,
+          trustedFingerprint: 'AB:CD',
+        ).coreJson(const MitmRules());
+
+        expect(json['decrypt-tls'], isTrue);
+        expect(json['ca-fingerprint'], '');
+      });
+    });
+
+    test('a clash config saved before MITM existed reads it as off', () {
+      final config = PatchClashConfig.fromJson({'mixed-port': 7890});
+
+      expect(config.mitm, defaultMitm);
+      expect(config.mitm.enable, isFalse);
+      expect(config.mitm.autoQuicBlock, isTrue);
+    });
+
+    test('the Core section takes every list, hostnames included, from the '
+        'rules', () {
+      const rules = MitmRules(
+        hostname: ['-own.a.com', 'a.com'],
+        urlRewrite: ['u'],
+        headerRewrite: ['h'],
+        bodyRewrite: ['b'],
+        mapLocal: ['m'],
+        script: ['s'],
+      );
+
+      final json = const Mitm(hostname: ['ignored.com']).coreJson(rules);
+
+      for (final list in MitmList.values) {
+        expect(json[list.key], rules.linesOf(list));
+      }
+    });
+
+    test('is applied with the profile, so setupOnly keeps it', () {
+      const mitm = Mitm(enable: true, hostname: ['a.com']);
+
+      expect(const PatchClashConfig(mitm: mitm).setupOnly.mitm, mitm);
+    });
+
+    test('capture reaches the Core in its options, so setupOnly drops it', () {
+      const mitm = Mitm(enable: true, capture: true);
+
+      expect(
+        const PatchClashConfig(mitm: mitm).setupOnly.mitm,
+        mitm.copyWith(capture: false),
+      );
+      expect(mitm.coreJson(const MitmRules()), isNot(contains('capture')));
+    });
+  });
+
   group('PatchClashConfig JSON round-trip', () {
     test('defaults match Clash patch defaults', () {
       const config = PatchClashConfig();
@@ -365,7 +606,39 @@ void main() {
       expect(config.geodataLoader, GeodataLoader.memconservative);
       expect(config.interfaceNameMode, InterfaceNameMode.clear);
       expect(config.interfaceName, '');
+      expect(config.geoAutoUpdate, isTrue);
+      expect(config.geoUpdateInterval, 24);
     });
+
+    test(
+      'missing geo auto-update uses the default and saved false stays off',
+      () {
+        expect(PatchClashConfig.fromJson({}).geoAutoUpdate, isTrue);
+        expect(PatchClashConfig.safeFormJson(null).geoAutoUpdate, isTrue);
+        final saved = PatchClashConfig.fromJson({'geo-auto-update': false});
+        expect(saved.geoAutoUpdate, isFalse);
+        expect(
+          roundTrip(saved.toJson, PatchClashConfig.fromJson).geoAutoUpdate,
+          isFalse,
+        );
+      },
+    );
+
+    test(
+      'live update params default geo auto-update on and preserve false',
+      () {
+        final params = const PatchClashConfig().toUpdateParams(
+          authentication: const [],
+          options: const CoreOptions(testUrl: ''),
+        );
+        final json = jsonDecode(jsonEncode(params)) as Map<String, Object?>;
+        expect(json.remove('geo-auto-update'), isTrue);
+        expect(UpdateParams.fromJson(json).geoAutoUpdate, isTrue);
+        expect(UpdateParams.fromJson(json).geoUpdateInterval, 24);
+        json['geo-auto-update'] = false;
+        expect(UpdateParams.fromJson(json).geoAutoUpdate, isFalse);
+      },
+    );
 
     test('custom values survive round-trip', () {
       const config = PatchClashConfig(
@@ -411,6 +684,46 @@ void main() {
       });
 
       expect(restored.interfaceNameMode, InterfaceNameMode.clear);
+    });
+
+    test('find process defaults to strict and a saved off reads as strict', () {
+      expect(const PatchClashConfig().findProcessMode, FindProcessMode.strict);
+      for (final saved in ['off', 'strict']) {
+        final restored = PatchClashConfig.fromJson({
+          'find-process-mode': saved,
+        });
+        expect(restored.findProcessMode, FindProcessMode.strict, reason: saved);
+      }
+      final always = PatchClashConfig.fromJson({'find-process-mode': 'always'});
+      expect(always.findProcessMode, FindProcessMode.always);
+    });
+  });
+
+  group('PatchClashConfig mixed port', () {
+    test('a stored 0 or a part of a port reads as the default', () {
+      for (final stored in <Object>[0, 0.5, -1, 70000, '7890']) {
+        expect(
+          PatchClashConfig.fromJson({'mixed-port': stored}).mixedPort,
+          defaultMixedPort,
+          reason: '$stored',
+        );
+        expect(unusableMixedPort({'mixed-port': stored}), stored);
+      }
+    });
+
+    test('a usable port and the other ports at 0 are kept', () {
+      final config = PatchClashConfig.fromJson({
+        'mixed-port': 7899,
+        'port': 0,
+        'socks-port': 0,
+      });
+
+      expect(config.mixedPort, 7899);
+      expect(config.port, 0);
+      expect(config.socksPort, 0);
+      expect(unusableMixedPort({'mixed-port': 7899}), isNull);
+      expect(unusableMixedPort(const <String, Object?>{}), isNull);
+      expect(unusableMixedPort('not a map'), isNull);
     });
   });
 
@@ -462,9 +775,8 @@ void main() {
       final params = open
           .copyWith(secret: 'abc')
           .toUpdateParams(
-            bypassPrivateRoute: false,
             authentication: const [],
-            skipCertVerify: false,
+            options: const CoreOptions(testUrl: ''),
           );
 
       expect(params.secret, 'abc');
@@ -472,11 +784,71 @@ void main() {
     });
   });
 
+  group('PatchClashConfig general overrides', () {
+    Map<String, Object?> savedBefore(Map<String, Object?> changes) => {
+      ...(jsonDecode(jsonEncode(defaultClashConfig)) as Map<String, Object?>)
+        ..remove('general-override-keys')
+        ..remove('test-url'),
+      ...changes,
+    };
+
+    test('a legacy config keeps overriding what it used to, defaults '
+        'included', () {
+      final config = PatchClashConfig.fromJson(
+        savedBefore({'tcp-concurrent': false}),
+      );
+
+      expect(config.generalOverrideKeys, {
+        GeneralOverrideKey.unifiedDelay,
+        GeneralOverrideKey.tcpConcurrent,
+        GeneralOverrideKey.ipv6,
+        GeneralOverrideKey.geodataLoader,
+      });
+      expect(config.tcpConcurrent, false);
+      expect(config.ipv6, false);
+      expect(config.unifiedDelay, true);
+    });
+
+    test('saved keys are taken as they are', () {
+      final config = PatchClashConfig.fromJson({
+        ...savedBefore({'ipv6': true}),
+        'general-override-keys': ['unified-delay'],
+      });
+
+      expect(config.generalOverrideKeys, {GeneralOverrideKey.unifiedDelay});
+    });
+
+    test('only picked keys reach the Core live', () {
+      final json = defaultClashConfig
+          .copyWith(
+            ipv6: true,
+            tcpConcurrent: false,
+            generalOverrideKeys: {GeneralOverrideKey.ipv6},
+          )
+          .toUpdateParams(
+            authentication: const [],
+            options: const CoreOptions(testUrl: ''),
+          )
+          .toJson();
+
+      expect(json['ipv6'], true);
+      expect(json['tcp-concurrent'], isNull);
+      expect(json['unified-delay'], isNull);
+    });
+
+    test('picking a key reloads the profile', () {
+      final picked = defaultClashConfig.copyWith(
+        generalOverrideKeys: {GeneralOverrideKey.ipv6},
+      );
+
+      expect(picked.setupOnly, isNot(defaultClashConfig.setupOnly));
+    });
+  });
+
   group('PatchClashConfig.setupOnly', () {
     UpdateParams liveParams(PatchClashConfig config) => config.toUpdateParams(
-      bypassPrivateRoute: false,
       authentication: const [],
-      skipCertVerify: false,
+      options: const CoreOptions(testUrl: ''),
     );
 
     test('drops every field the update params patch live', () {
@@ -492,9 +864,10 @@ void main() {
         externalController: ExternalControllerStatus.open,
         secret: 'secret',
         unifiedDelay: false,
-        geoAutoUpdate: true,
+        geoAutoUpdate: false,
         geoUpdateInterval: 6,
         geoXUrl: {...defaultGeoXUrl, GeoResource.MMDB: 'https://mmdb.test'},
+        testUrl: 'https://probe.test/204',
       );
 
       final defaults = defaultClashConfig.toJson();
@@ -519,6 +892,8 @@ void main() {
         defaultClashConfig.copyWith(globalUa: 'ua'),
         defaultClashConfig.copyWith(hosts: const {'a.test': '1.1.1.1'}),
         defaultClashConfig.copyWith(dns: defaultDns.copyWith(ipv6: true)),
+        defaultClashConfig.copyWith(tunOverrideKeys: {TunOverrideKey.gso}),
+        defaultClashConfig.copyWith(geodataLoader: GeodataLoader.standard),
       ];
 
       for (final config in setupOnlyChanges) {
@@ -531,21 +906,21 @@ void main() {
   group('ProxiesStyleProps JSON round-trip', () {
     test('default values', () {
       const props = ProxiesStyleProps();
-      expect(props.type, ProxiesType.tab);
+      expect(props.type, ProxiesType.list);
       expect(props.sortType, ProxiesSortType.none);
       expect(props.layout, ProxiesLayout.standard);
     });
 
     test('round-trip with custom values', () {
       const props = ProxiesStyleProps(
-        type: ProxiesType.list,
+        type: ProxiesType.tab,
         sortType: ProxiesSortType.delay,
       );
       final restored = roundTrip(
         () => props.toJson(),
         ProxiesStyleProps.fromJson,
       );
-      expect(restored.type, ProxiesType.list);
+      expect(restored.type, ProxiesType.tab);
       expect(restored.sortType, ProxiesSortType.delay);
     });
 
@@ -582,6 +957,30 @@ void main() {
       }
     });
 
+    test('reads the card sizes saved under their former names', () {
+      for (final (saved, cardType) in [
+        ('expand', ProxyCardType.loose),
+        ('shrink', ProxyCardType.standard),
+        ('min', ProxyCardType.compact),
+        ('nonsense', ProxyCardType.standard),
+      ]) {
+        expect(
+          ProxiesStyleProps.fromJson({'cardType': saved}).cardType,
+          cardType,
+        );
+      }
+    });
+
+    test('round-trips every card size under its own name', () {
+      for (final cardType in ProxyCardType.values) {
+        final restored = roundTrip(
+          () => ProxiesStyleProps(cardType: cardType).toJson(),
+          ProxiesStyleProps.fromJson,
+        );
+        expect(restored.cardType, cardType);
+      }
+    });
+
     test('round-trip keeps the timed-out node filter', () {
       final restored = roundTrip(
         () => const ProxiesStyleProps(hideTimeoutProxies: true).toJson(),
@@ -596,14 +995,14 @@ void main() {
       const props = ThemeProps();
       expect(props.primaryColor, null);
       expect(props.primaryColors, defaultPrimaryColors);
-      expect(props.themeMode, ThemeMode.dark);
+      expect(props.themeMode, ThemeMode.system);
       expect(props.pureBlack, false);
       expect(props.textScale.scale, 1.0);
     });
 
     test('safeFromJson returns default on null', () {
       final result = ThemeProps.safeFromJson(null);
-      expect(result.themeMode, ThemeMode.dark);
+      expect(result.themeMode, ThemeMode.system);
     });
 
     test('round-trip with custom values', () {
@@ -618,6 +1017,44 @@ void main() {
       expect(restored.themeMode, ThemeMode.light);
       expect(restored.pureBlack, true);
       expect(restored.textScale.scale, 1.5);
+    });
+
+    test('reads an old scheme variant as the nearest color style', () {
+      ColorStyle styleOf(String variant) =>
+          ThemeProps.fromJson({'schemeVariant': variant}).colorStyle;
+
+      expect(styleOf('content'), ColorStyle.vivid);
+      expect(styleOf('fidelity'), ColorStyle.vivid);
+      expect(styleOf('vibrant'), ColorStyle.vivid);
+      expect(styleOf('tonalSpot'), ColorStyle.soft);
+      expect(styleOf('neutral'), ColorStyle.soft);
+      expect(styleOf('monochrome'), ColorStyle.monochrome);
+      expect(
+        ThemeProps.fromJson({
+          'schemeVariant': 'monochrome',
+          'colorStyle': 'tinted',
+        }).colorStyle,
+        ColorStyle.tinted,
+      );
+      expect(const ThemeProps().toJson(), isNot(contains('schemeVariant')));
+    });
+
+    test('reads the old liquid glass switch as the standard tier', () {
+      LiquidGlassMode modeOf(Object? value) =>
+          ThemeProps.fromJson({'liquidGlass': value}).liquidGlass;
+
+      expect(modeOf(null), LiquidGlassMode.none);
+      expect(modeOf(true), LiquidGlassMode.standard);
+      expect(modeOf(false), LiquidGlassMode.none);
+      for (final mode in LiquidGlassMode.values) {
+        expect(
+          roundTrip(
+            ThemeProps(liquidGlass: mode).toJson,
+            ThemeProps.fromJson,
+          ).liquidGlass,
+          mode,
+        );
+      }
     });
   });
 
@@ -723,6 +1160,31 @@ void main() {
       expect(config.patchClashConfig.tun.routeAddress, ['10.0.0.0/8']);
     });
 
+    test('a legacy custom test URL becomes a general override', () {
+      final config = Config.realFromJson({
+        'themeProps': const ThemeProps().toJson(),
+        'appSettingProps': {'testUrl': 'https://probe.test/204'},
+      });
+
+      expect(config.patchClashConfig.testUrl, 'https://probe.test/204');
+      expect(
+        config.patchClashConfig.generalOverrideKeys,
+        contains(GeneralOverrideKey.testUrl),
+      );
+    });
+
+    test('a legacy default test URL stays unpicked', () {
+      final config = Config.realFromJson({
+        'themeProps': const ThemeProps().toJson(),
+        'appSettingProps': {'testUrl': defaultTestUrl},
+      });
+
+      expect(
+        config.patchClashConfig.generalOverrideKeys,
+        isNot(contains(GeneralOverrideKey.testUrl)),
+      );
+    });
+
     for (final (overrideDns, keys) in [
       (true, {DnsOverrideKey.nameserver}),
       (false, <DnsOverrideKey>{}),
@@ -732,7 +1194,7 @@ void main() {
           'themeProps': const ThemeProps().toJson(),
           'overrideDns': overrideDns,
           'patchClashConfig': {
-            'dns-override-keys': ['nameserver', 'respect-rules'],
+            'dns-override-keys': ['nameserver', 'nameserver-policy'],
           },
         });
 
@@ -742,13 +1204,13 @@ void main() {
 
     test('drops only the dashboard cards it does not know', () {
       final props = AppSettingProps.safeFromJson({
-        'dashboardWidgets': ['runTime', 'futureCard', 'requests'],
+        'dashboardWidgets': ['currentOutbound', 'futureCard', 'proxyGroups'],
         'hideIp': true,
       });
 
       expect(props.dashboardWidgets, [
-        DashboardWidget.runTime,
-        DashboardWidget.requests,
+        DashboardWidget.currentOutbound,
+        DashboardWidget.proxyGroups,
       ]);
       expect(props.hideIp, true);
     });
@@ -767,10 +1229,10 @@ void main() {
       expect(
         dashboardWidgetsFromJson([
           'overrideDnsButton',
-          'runTime',
+          'memoryInfo',
           'overrideNtpButton',
         ]),
-        [DashboardWidget.runTime],
+        [DashboardWidget.currentOutbound, DashboardWidget.memoryInfo],
       );
     });
 
@@ -851,6 +1313,24 @@ void main() {
       );
     });
 
+    test('only a fresh Windows config bypasses hosts without a dot', () {
+      expect(
+        Config.realFromJson(null).networkProps.bypassDomain,
+        Platform.isWindows
+            ? [...defaultBypassDomain, windowsLocalBypass]
+            : defaultBypassDomain,
+      );
+    });
+
+    test('a saved bypass list is kept as saved', () {
+      final config = Config.realFromJson({
+        'themeProps': const ThemeProps().toJson(),
+        'networkProps': {'bypassDomain': defaultBypassDomain},
+      });
+
+      expect(config.networkProps.bypassDomain, defaultBypassDomain);
+    });
+
     test('full config round-trip', () {
       const config = Config(
         currentProfileId: 42,
@@ -872,6 +1352,20 @@ void main() {
       expect(restored.vpnProps.enable, false);
       expect(restored.windowProps.width, 1280);
       expect(restored.windowProps.height, 720);
+    });
+
+    test('a window saved under the old key opens at the default size', () {
+      final config = Config.fromJson({
+        'themeProps': const ThemeProps().toJson(),
+        'windowProps': const WindowProps(
+          width: 680,
+          height: 580,
+          left: 10,
+          top: 20,
+        ).toJson(),
+      });
+      expect(config.windowProps, defaultWindowProps);
+      expect(config.windowProps.size, defaultWindowSize);
     });
   });
 
@@ -1029,6 +1523,27 @@ void main() {
             .usePosition,
         isNull,
       );
+    });
+
+    test('reads include-all as both include-all keys', () {
+      for (final (key, keys) in [
+        ('include-all', ['include-all-proxies', 'include-all-providers']),
+        ('include-all-proxies', ['include-all-proxies']),
+        ('include-all-providers', ['include-all-providers']),
+      ]) {
+        final edited = group.withDefinitionYaml(
+          '${group.definitionYaml}$key: true\n',
+        );
+        expect(edited.definition, {
+          ...group.definition,
+          for (final key in keys) key: true,
+        }, reason: key);
+        expect(
+          edited.withDefinitionYaml(group.definitionYaml).definition,
+          group.definition,
+          reason: key,
+        );
+      }
     });
 
     test('rejects YAML that is not a named and typed mapping', () {

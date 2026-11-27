@@ -7,8 +7,9 @@ import 'package:fl_clash/providers/action.dart';
 import 'package:fl_clash/providers/app.dart';
 import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/state.dart';
+import 'package:fl_clash/views/dashboard/widgets/live_status.dart';
 import 'package:fl_clash/widgets/widgets.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 class DeveloperView extends ConsumerWidget {
@@ -16,14 +17,14 @@ class DeveloperView extends ConsumerWidget {
 
   Widget _getDeveloperList(BuildContext context, WidgetRef ref) {
     final appLocalizations = context.appLocalizations;
-    return generateSectionV3(
+    return generateSection(
       title: appLocalizations.options,
       items: [
         ListItem(
           title: Text(appLocalizations.messageTest),
           onTap: () {
-            for (final level in MessageLevel.values) {
-              context.showNotifier(
+            for (final level in BannerLevel.values) {
+              dialogs.showBanner(
                 '${level.name}: ${appLocalizations.messageTestTip}',
                 level: level,
               );
@@ -51,6 +52,7 @@ class DeveloperView extends ConsumerWidget {
               final coreAction = ref.read(coreActionProvider.notifier);
               final res = await dialogs.showMessage(
                 message: TextSpan(text: appLocalizations.confirmForceCrashCore),
+                destructive: true,
               );
               if (res != true) {
                 return;
@@ -58,12 +60,28 @@ class DeveloperView extends ConsumerWidget {
               unawaited(coreAction.crash());
             },
           ),
+        if (selfUpdateAsset != null)
+          ListItem(
+            title: Text(appLocalizations.updateDownloadTest),
+            onTap: () {
+              if (ref.read(loadingProvider(LoadingTag.checkUpdate))) return;
+              unawaited(
+                ref.read(commonActionProvider.notifier).testUpdateDownload(),
+              );
+            },
+          ),
+        ListItem(
+          title: Text(appLocalizations.liveStatusTest),
+          onTap: () => showLiveStatusPreview(context),
+        ),
         ListItem(
           title: Text(appLocalizations.clearData),
           onTap: () async {
             final storeAction = ref.read(storeActionProvider.notifier);
             final res = await dialogs.showMessage(
               message: TextSpan(text: appLocalizations.confirmClearAllData),
+              destructive: true,
+              confirmText: appLocalizations.clearData,
             );
             if (res != true) {
               return;
@@ -90,11 +108,12 @@ class DeveloperView extends ConsumerWidget {
     return BaseScaffold(
       title: appLocalizations.developerMode,
       body: ListView(
-        padding: const EdgeInsets.symmetric(
-          horizontal: 16,
-        ).copyWith(top: context.contentTopPadding, bottom: 16),
+        padding: context.listInsets.page().copyWith(
+          top: context.sectionsTopPadding,
+          bottom: 16 + context.bottomInset,
+        ),
         children: [
-          generateSectionV3(
+          generateSection(
             items: [
               ListItem.toggle(
                 title: Text(appLocalizations.developerMode),
