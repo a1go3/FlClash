@@ -1,5 +1,6 @@
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
+import 'package:fl_clash/common/constant.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 part 'generated/core.freezed.dart';
@@ -11,6 +12,15 @@ abstract class SetupParams with _$SetupParams {
     @JsonKey(name: 'selected-map') required Map<String, String> selectedMap,
     @JsonKey(name: 'test-url') required String testUrl,
     @Default(false) @JsonKey(name: 'skip-cert-verify') bool skipCertVerify,
+    @Default(TlsFragmentMode.off)
+    @JsonKey(name: 'tls-fragment-mode')
+    TlsFragmentMode tlsFragmentMode,
+    @Default(defaultNewConnectionInterval)
+    @JsonKey(name: 'new-connection-interval')
+    int newConnectionInterval,
+    @Default(AutoGroupProps())
+    @JsonKey(name: 'auto-group')
+    AutoGroupProps autoGroup,
   }) = _SetupParams;
 
   factory SetupParams.fromJson(Map<String, dynamic> json) =>
@@ -38,6 +48,12 @@ abstract class UpdateParams with _$UpdateParams {
     @Default(24) @JsonKey(name: 'geo-update-interval') int geoUpdateInterval,
     @Default({}) @JsonKey(name: 'geox-url') Map<String, String> geoXUrl,
     @Default(false) @JsonKey(name: 'skip-cert-verify') bool skipCertVerify,
+    @Default(TlsFragmentMode.off)
+    @JsonKey(name: 'tls-fragment-mode')
+    TlsFragmentMode tlsFragmentMode,
+    @Default(defaultNewConnectionInterval)
+    @JsonKey(name: 'new-connection-interval')
+    int newConnectionInterval,
   }) = _UpdateParams;
 
   factory UpdateParams.fromJson(Map<String, dynamic> json) =>

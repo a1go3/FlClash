@@ -44,6 +44,7 @@ String delayFailureText(int delay, AppLocalizations appLocalizations) {
   return switch (delay) {
     delayTimedOutValue => appLocalizations.timeout,
     delayHelloStalledValue => appLocalizations.helloStalled,
+    <= delayPausedBase => appLocalizations.delayPaused(delayPausedBase - delay),
     _ => appLocalizations.delayFailed,
   };
 }

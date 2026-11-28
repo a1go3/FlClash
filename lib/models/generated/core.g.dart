@@ -10,6 +10,18 @@ _SetupParams _$SetupParamsFromJson(Map<String, dynamic> json) => _SetupParams(
   selectedMap: Map<String, String>.from(json['selected-map'] as Map),
   testUrl: json['test-url'] as String,
   skipCertVerify: json['skip-cert-verify'] as bool? ?? false,
+  tlsFragmentMode:
+      $enumDecodeNullable(
+        _$TlsFragmentModeEnumMap,
+        json['tls-fragment-mode'],
+      ) ??
+      TlsFragmentMode.off,
+  newConnectionInterval:
+      (json['new-connection-interval'] as num?)?.toInt() ??
+      defaultNewConnectionInterval,
+  autoGroup: json['auto-group'] == null
+      ? const AutoGroupProps()
+      : AutoGroupProps.fromJson(json['auto-group'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$SetupParamsToJson(_SetupParams instance) =>
@@ -17,7 +29,16 @@ Map<String, dynamic> _$SetupParamsToJson(_SetupParams instance) =>
       'selected-map': instance.selectedMap,
       'test-url': instance.testUrl,
       'skip-cert-verify': instance.skipCertVerify,
+      'tls-fragment-mode': _$TlsFragmentModeEnumMap[instance.tlsFragmentMode]!,
+      'new-connection-interval': instance.newConnectionInterval,
+      'auto-group': instance.autoGroup,
     };
+
+const _$TlsFragmentModeEnumMap = {
+  TlsFragmentMode.off: 'off',
+  TlsFragmentMode.block: 'block',
+  TlsFragmentMode.packets: 'packets',
+};
 
 _UpdateParams _$UpdateParamsFromJson(Map<String, dynamic> json) =>
     _UpdateParams(
@@ -51,6 +72,15 @@ _UpdateParams _$UpdateParamsFromJson(Map<String, dynamic> json) =>
           ) ??
           const {},
       skipCertVerify: json['skip-cert-verify'] as bool? ?? false,
+      tlsFragmentMode:
+          $enumDecodeNullable(
+            _$TlsFragmentModeEnumMap,
+            json['tls-fragment-mode'],
+          ) ??
+          TlsFragmentMode.off,
+      newConnectionInterval:
+          (json['new-connection-interval'] as num?)?.toInt() ??
+          defaultNewConnectionInterval,
     );
 
 Map<String, dynamic> _$UpdateParamsToJson(_UpdateParams instance) =>
@@ -72,6 +102,8 @@ Map<String, dynamic> _$UpdateParamsToJson(_UpdateParams instance) =>
       'geo-update-interval': instance.geoUpdateInterval,
       'geox-url': instance.geoXUrl,
       'skip-cert-verify': instance.skipCertVerify,
+      'tls-fragment-mode': _$TlsFragmentModeEnumMap[instance.tlsFragmentMode]!,
+      'new-connection-interval': instance.newConnectionInterval,
     };
 
 const _$FindProcessModeEnumMap = {

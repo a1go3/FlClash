@@ -5650,6 +5650,171 @@ class AppLocalizations {
     return Intl.message('No reply', name: 'helloStalled', desc: '', args: []);
   }
 
+  /// `TLS hello splitting`
+  String get tlsFragmentMode {
+    return Intl.message(
+      'TLS hello splitting',
+      name: 'tlsFragmentMode',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Splits the TLS ClientHello so provider filters do not recognise it`
+  String get tlsFragmentModeDesc {
+    return Intl.message(
+      'Splits the TLS ClientHello so provider filters do not recognise it',
+      name: 'tlsFragmentModeDesc',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Off`
+  String get tlsFragmentOff {
+    return Intl.message('Off', name: 'tlsFragmentOff', desc: '', args: []);
+  }
+
+  /// `In one block`
+  String get tlsFragmentBlock {
+    return Intl.message(
+      'In one block',
+      name: 'tlsFragmentBlock',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Separate packets`
+  String get tlsFragmentPackets {
+    return Intl.message(
+      'Separate packets',
+      name: 'tlsFragmentPackets',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `New connection interval`
+  String get newConnectionInterval {
+    return Intl.message(
+      'New connection interval',
+      name: 'newConnectionInterval',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Gap between new connections to one server`
+  String get newConnectionIntervalDesc {
+    return Intl.message(
+      'Gap between new connections to one server',
+      name: 'newConnectionIntervalDesc',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Paused {seconds}s`
+  String delayPaused(int seconds) {
+    return Intl.message(
+      'Paused ${seconds}s',
+      name: 'delayPaused',
+      desc: '',
+      args: [seconds],
+    );
+  }
+
+  /// `Profile failover`
+  String get autoGroup {
+    return Intl.message(
+      'Profile failover',
+      name: 'autoGroup',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `The Auto group leaves a frozen profile by itself and returns once it works again`
+  String get autoGroupDesc {
+    return Intl.message(
+      'The Auto group leaves a frozen profile by itself and returns once it works again',
+      name: 'autoGroupDesc',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Switch profiles automatically`
+  String get autoGroupEnable {
+    return Intl.message(
+      'Switch profiles automatically',
+      name: 'autoGroupEnable',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `First in Auto`
+  String get autoGroupFirst {
+    return Intl.message(
+      'First in Auto',
+      name: 'autoGroupFirst',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Main profile`
+  String get autoGroupFirstMain {
+    return Intl.message(
+      'Main profile',
+      name: 'autoGroupFirstMain',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Check every`
+  String get autoGroupInterval {
+    return Intl.message(
+      'Check every',
+      name: 'autoGroupInterval',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Failed checks before switching`
+  String get autoGroupMaxFailed {
+    return Intl.message(
+      'Failed checks before switching',
+      name: 'autoGroupMaxFailed',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Passed checks before returning`
+  String get autoGroupReturnAfter {
+    return Intl.message(
+      'Passed checks before returning',
+      name: 'autoGroupReturnAfter',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Check timeout`
+  String get autoGroupTimeout {
+    return Intl.message(
+      'Check timeout',
+      name: 'autoGroupTimeout',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `{subRule} is an invalid SUB_RULE`
   String invalidSubRule(Object subRule) {
     return Intl.message(

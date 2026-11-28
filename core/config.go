@@ -8,17 +8,19 @@ import (
 	"runtime"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/metacubex/mihomo/adapter"
 	"github.com/metacubex/mihomo/adapter/inbound"
 	"github.com/metacubex/mihomo/component/age"
 	"github.com/metacubex/mihomo/component/auth"
 	"github.com/metacubex/mihomo/component/dialer"
+	"github.com/metacubex/mihomo/component/dialguard"
 	"github.com/metacubex/mihomo/component/resolver"
+	tlsC "github.com/metacubex/mihomo/component/tls"
 	"github.com/metacubex/mihomo/config"
 	"github.com/metacubex/mihomo/constant"
 	"github.com/metacubex/mihomo/hub"
-	"github.com/metacubex/mihomo/hub/executor"
 	"github.com/metacubex/mihomo/hub/route"
 	authStore "github.com/metacubex/mihomo/listener/auth"
 	LC "github.com/metacubex/mihomo/listener/config"
@@ -96,7 +98,12 @@ func loadConfig(path string) (*config.Config, error) {
 	if err != nil {
 		return nil, err
 	}
-	cfg, err := executor.ParseWithBytes(buf)
+	raw, err := config.UnmarshalRawConfig(buf)
+	if err != nil {
+		return nil, err
+	}
+	injectAutoGroup(raw)
+	cfg, err := config.ParseRawConfig(raw)
 	if err != nil {
 		return nil, err
 	}
@@ -107,6 +114,15 @@ func loadConfig(path string) (*config.Config, error) {
 	return cfg, nil
 }
 
+func applyConnectionOptions(fragmentMode *string, interval *int64) {
+	if fragmentMode != nil {
+		tlsC.SetDefaultFragmentMode(*fragmentMode)
+	}
+	if interval != nil {
+		dialguard.SetMinInterval(time.Duration(*interval) * time.Millisecond)
+	}
+}
+
 func applyConfig(params *SetupParams) error {
 	runtime.GC()
 	configMu.Lock()
@@ -114,6 +130,8 @@ func applyConfig(params *SetupParams) error {
 
 	setTestURL(params.TestURL)
 	skipCertVerify.Store(params.SkipCertVerify)
+	applyConnectionOptions(&params.TLSFragmentMode, &params.NewConnectionInterval)
+	autoGroup.Store(params.AutoGroup)
 	cfg, err := loadConfig(filepath.Join(constant.Path.HomeDir(), "config.yaml"))
 	if err != nil {
 		// The fallback is what keeps the listeners serving while the host
@@ -194,6 +212,7 @@ func updateConfig(params *UpdateParams) error {
 	if params.SkipCertVerify != nil {
 		skipCertVerify.Store(*params.SkipCertVerify)
 	}
+	applyConnectionOptions(params.TLSFragmentMode, params.NewConnectionInterval)
 
 	updateListeners(currentConfig)
 	for geoType, link := range params.GeoXUrl {

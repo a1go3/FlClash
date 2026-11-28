@@ -171,6 +171,23 @@ abstract class Filter with _$Filter {
   factory Filter.fromJson(Map<String, Object?> json) => _$FilterFromJson(json);
 }
 
+/// The fallback the Core puts in front of a profile's select group; interval
+/// in seconds, timeout in milliseconds.
+@freezed
+abstract class AutoGroupProps with _$AutoGroupProps {
+  const factory AutoGroupProps({
+    @Default(true) bool enable,
+    @Default(true) @JsonKey(name: 'xhttp-first') bool xhttpFirst,
+    @Default(60) int interval,
+    @Default(5000) int timeout,
+    @Default(2) @JsonKey(name: 'max-failed-times') int maxFailedTimes,
+    @Default(3) @JsonKey(name: 'return-after') int returnAfter,
+  }) = _AutoGroupProps;
+
+  factory AutoGroupProps.fromJson(Map<String, Object?> json) =>
+      _$AutoGroupPropsFromJson(json);
+}
+
 @freezed
 abstract class AppSettingProps with _$AppSettingProps {
   const factory AppSettingProps({
@@ -186,6 +203,9 @@ abstract class AppSettingProps with _$AppSettingProps {
     @Default(false) bool openLogs,
     @Default(true) bool closeConnections,
     @Default(defaultTestUrl) String testUrl,
+    @Default(TlsFragmentMode.off) TlsFragmentMode tlsFragmentMode,
+    @Default(defaultNewConnectionInterval) int newConnectionInterval,
+    @Default(AutoGroupProps()) AutoGroupProps autoGroup,
     @Default(TabAnimation.slide)
     @JsonKey(readValue: _readTabAnimation)
     TabAnimation tabAnimation,

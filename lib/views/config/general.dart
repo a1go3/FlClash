@@ -82,6 +82,90 @@ class TestUrlItem extends ConsumerWidget {
   }
 }
 
+class TlsFragmentModeItem extends ConsumerWidget {
+  const TlsFragmentModeItem({super.key});
+
+  @override
+  Widget build(BuildContext context, ref) {
+    final appLocalizations = context.appLocalizations;
+    return ConfigOptionsItem<TlsFragmentMode>(
+      title: (l) => l.tlsFragmentMode,
+      subtitle: (l) => l.tlsFragmentModeDesc,
+      options: TlsFragmentMode.values,
+      textBuilder: (mode) => switch (mode) {
+        TlsFragmentMode.off => appLocalizations.tlsFragmentOff,
+        TlsFragmentMode.block => appLocalizations.tlsFragmentBlock,
+        TlsFragmentMode.packets => appLocalizations.tlsFragmentPackets,
+      },
+      selector: appSettingProvider.select((state) => state.tlsFragmentMode),
+      onChanged: (ref, value) => ref
+          .read(appSettingProvider.notifier)
+          .update((state) => state.copyWith(tlsFragmentMode: value)),
+    );
+  }
+}
+
+class NewConnectionIntervalItem extends ConsumerWidget {
+  const NewConnectionIntervalItem({super.key});
+
+  @override
+  Widget build(BuildContext context, ref) {
+    return ConfigOptionsItem<int>(
+      title: (l) => l.newConnectionInterval,
+      subtitle: (l) => l.newConnectionIntervalDesc,
+      options: newConnectionIntervalOptions,
+      textBuilder: (value) => '$value ms',
+      selector: appSettingProvider.select(
+        (state) => state.newConnectionInterval,
+      ),
+      onChanged: (ref, value) => ref
+          .read(appSettingProvider.notifier)
+          .update((state) => state.copyWith(newConnectionInterval: value)),
+    );
+  }
+}
+
+ConfigOptionsItem<int> _autoGroupOptions({
+  required ConfigLabel title,
+  required List<int> options,
+  required String unit,
+  required int Function(AutoGroupProps group) select,
+  required AutoGroupProps Function(AutoGroupProps group, int value) update,
+}) {
+  return ConfigOptionsItem<int>(
+    title: title,
+    options: options,
+    textBuilder: (value) => '$value $unit',
+    selector: appSettingProvider.select((state) => select(state.autoGroup)),
+    onChanged: (ref, value) => ref
+        .read(appSettingProvider.notifier)
+        .update(
+          (state) => state.copyWith(autoGroup: update(state.autoGroup, value)),
+        ),
+  );
+}
+
+class AutoGroupFirstItem extends ConsumerWidget {
+  const AutoGroupFirstItem({super.key});
+
+  @override
+  Widget build(BuildContext context, ref) {
+    final appLocalizations = context.appLocalizations;
+    return ConfigOptionsItem<bool>(
+      title: (l) => l.autoGroupFirst,
+      options: const [true, false],
+      textBuilder: (xhttpFirst) =>
+          xhttpFirst ? 'XHTTP' : appLocalizations.autoGroupFirstMain,
+      selector: appSettingProvider.select(
+        (state) => state.autoGroup.xhttpFirst,
+      ),
+      onChanged: (ref, value) => ref
+          .read(appSettingProvider.notifier)
+          .update((state) => state.copyWith.autoGroup(xhttpFirst: value)),
+    );
+  }
+}
+
 class PortItem extends ConsumerWidget {
   const PortItem({super.key});
 
@@ -327,9 +411,52 @@ class GeneralView extends ConsumerWidget {
     ];
   }
 
+  List<Widget> _autoGroupItems({required bool autoGroup}) {
+    return [
+      _appSettingToggle(
+        title: (l) => l.autoGroupEnable,
+        select: (state) => state.autoGroup.enable,
+        update: (state, value) => state.copyWith.autoGroup(enable: value),
+      ),
+      if (autoGroup) ...[
+        const AutoGroupFirstItem(),
+        _autoGroupOptions(
+          title: (l) => l.autoGroupInterval,
+          options: const [30, 60, 120, 300],
+          unit: 's',
+          select: (group) => group.interval,
+          update: (group, value) => group.copyWith(interval: value),
+        ),
+        _autoGroupOptions(
+          title: (l) => l.autoGroupMaxFailed,
+          options: const [1, 2, 3, 5],
+          unit: '×',
+          select: (group) => group.maxFailedTimes,
+          update: (group, value) => group.copyWith(maxFailedTimes: value),
+        ),
+        _autoGroupOptions(
+          title: (l) => l.autoGroupReturnAfter,
+          options: const [1, 2, 3, 5],
+          unit: '×',
+          select: (group) => group.returnAfter,
+          update: (group, value) => group.copyWith(returnAfter: value),
+        ),
+        _autoGroupOptions(
+          title: (l) => l.autoGroupTimeout,
+          options: const [3000, 5000, 8000],
+          unit: 'ms',
+          select: (group) => group.timeout,
+          update: (group, value) => group.copyWith(timeout: value),
+        ),
+      ],
+    ];
+  }
+
   List<Widget> _connectionItems() {
     return [
       const TestUrlItem(),
+      const TlsFragmentModeItem(),
+      const NewConnectionIntervalItem(),
       _clashToggle(
         title: (l) => l.unifiedDelay,
         select: (state) => state.unifiedDelay,
@@ -433,6 +560,9 @@ class GeneralView extends ConsumerWidget {
         (state) => state.externalController == ExternalControllerStatus.open,
       ),
     );
+    final autoGroup = ref.watch(
+      appSettingProvider.select((state) => state.autoGroup.enable),
+    );
     return BaseScaffold(
       title: appLocalizations.general,
       body: ListView(
@@ -469,6 +599,11 @@ class GeneralView extends ConsumerWidget {
             title: appLocalizations.connection,
             items: _connectionItems(),
             footer: appLocalizations.autoCloseConnectionsDesc,
+          ),
+          generateSectionV3(
+            title: appLocalizations.autoGroup,
+            items: _autoGroupItems(autoGroup: autoGroup),
+            footer: appLocalizations.autoGroupDesc,
           ),
           generateSectionV3(
             title: appLocalizations.core,

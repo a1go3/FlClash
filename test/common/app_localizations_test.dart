@@ -239,4 +239,9 @@ void main() {
       );
     });
   });
+
+  test('a delay test during a pause names the seconds left', () {
+    expect(delayFailureText(-1032, appLocalizations), 'Paused 32s');
+    expect(delayFailureText(-3, appLocalizations), 'No reply');
+  });
 }

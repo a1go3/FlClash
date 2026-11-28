@@ -245,6 +245,10 @@ enum CoreEventType {
 
 enum FindProcessMode { always, off }
 
+/// How a profile without its own tls-fragment sends the ClientHello: whole,
+/// split into TLS records written in one block, or one record per packet.
+enum TlsFragmentMode { off, block, packets }
+
 enum InterfaceNameMode { clear, follow, custom }
 
 enum RestoreOption { all, onlyProfiles }

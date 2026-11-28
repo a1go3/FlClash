@@ -48,7 +48,7 @@ final class UpdateParamsProvider
   }
 }
 
-String _$updateParamsHash() => r'7b4c3cb2b45e7cd33dd2c57dc65c5067011438ff';
+String _$updateParamsHash() => r'bb8eaa5661309f18a611ef29839692e4089cb458';
 
 @ProviderFor(setupPatch)
 final setupPatchProvider = SetupPatchProvider._();
@@ -56,11 +56,30 @@ final setupPatchProvider = SetupPatchProvider._();
 final class SetupPatchProvider
     extends
         $FunctionalProvider<
-          ({bool appendSystemDns, PatchClashConfig patchConfig}),
-          ({bool appendSystemDns, PatchClashConfig patchConfig}),
-          ({bool appendSystemDns, PatchClashConfig patchConfig})
+          ({
+            bool appendSystemDns,
+            AutoGroupProps autoGroup,
+            PatchClashConfig patchConfig,
+          }),
+          ({
+            bool appendSystemDns,
+            AutoGroupProps autoGroup,
+            PatchClashConfig patchConfig,
+          }),
+          ({
+            bool appendSystemDns,
+            AutoGroupProps autoGroup,
+            PatchClashConfig patchConfig,
+          })
         >
-    with $Provider<({bool appendSystemDns, PatchClashConfig patchConfig})> {
+    with
+        $Provider<
+          ({
+            bool appendSystemDns,
+            AutoGroupProps autoGroup,
+            PatchClashConfig patchConfig,
+          })
+        > {
   SetupPatchProvider._()
     : super(
         from: null,
@@ -77,29 +96,49 @@ final class SetupPatchProvider
 
   @$internal
   @override
-  $ProviderElement<({bool appendSystemDns, PatchClashConfig patchConfig})>
+  $ProviderElement<
+    ({
+      bool appendSystemDns,
+      AutoGroupProps autoGroup,
+      PatchClashConfig patchConfig,
+    })
+  >
   $createElement($ProviderPointer pointer) => $ProviderElement(pointer);
 
   @override
-  ({bool appendSystemDns, PatchClashConfig patchConfig}) create(Ref ref) {
+  ({
+    bool appendSystemDns,
+    AutoGroupProps autoGroup,
+    PatchClashConfig patchConfig,
+  })
+  create(Ref ref) {
     return setupPatch(ref);
   }
 
   /// {@macro riverpod.override_with_value}
   Override overrideWithValue(
-    ({bool appendSystemDns, PatchClashConfig patchConfig}) value,
+    ({
+      bool appendSystemDns,
+      AutoGroupProps autoGroup,
+      PatchClashConfig patchConfig,
+    })
+    value,
   ) {
     return $ProviderOverride(
       origin: this,
       providerOverride:
           $SyncValueProvider<
-            ({bool appendSystemDns, PatchClashConfig patchConfig})
+            ({
+              bool appendSystemDns,
+              AutoGroupProps autoGroup,
+              PatchClashConfig patchConfig,
+            })
           >(value),
     );
   }
 }
 
-String _$setupPatchHash() => r'64d8f97c3b7f367ab0065f9b1d606beb5e6b5ebf';
+String _$setupPatchHash() => r'ce6c87d11e73dbd81e11e8719db5e856f1a190fd';
 
 @ProviderFor(trayState)
 final trayStateProvider = TrayStateProvider._();
@@ -446,7 +485,7 @@ final class SharedStateProvider
   }
 }
 
-String _$sharedStateHash() => r'1aeb51f6a7b6082f5df2a1942f45ec6c2abce606';
+String _$sharedStateHash() => r'bc77843356db738cd34b6c307c30cfc0ba8f111d';
 
 @ProviderFor(vpnRouteAddress)
 final vpnRouteAddressProvider = VpnRouteAddressProvider._();

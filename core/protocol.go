@@ -95,25 +95,43 @@ type SetupParams struct {
 	SelectedMap    map[string]string `json:"selected-map"`
 	TestURL        string            `json:"test-url"`
 	SkipCertVerify bool              `json:"skip-cert-verify"`
+	// off, block or packets, for profiles without their own tls-fragment.
+	TLSFragmentMode string `json:"tls-fragment-mode"`
+	// In milliseconds between two new connections to one server address and port.
+	NewConnectionInterval int64             `json:"new-connection-interval"`
+	AutoGroup             *AutoGroupOptions `json:"auto-group"`
+}
+
+// AutoGroupOptions shape the fallback injectAutoGroup adds; interval in
+// seconds, timeout in milliseconds.
+type AutoGroupOptions struct {
+	Enable         bool `json:"enable"`
+	XHTTPFirst     bool `json:"xhttp-first"`
+	Interval       int  `json:"interval"`
+	Timeout        int  `json:"timeout"`
+	MaxFailedTimes int  `json:"max-failed-times"`
+	ReturnAfter    int  `json:"return-after"`
 }
 
 type UpdateParams struct {
-	Tun                *tunSchema         `json:"tun"`
-	AllowLan           *bool              `json:"allow-lan"`
-	MixedPort          *int               `json:"mixed-port"`
-	FindProcessMode    *P.FindProcessMode `json:"find-process-mode"`
-	Mode               *tunnel.TunnelMode `json:"mode"`
-	LogLevel           *log.LogLevel      `json:"log-level"`
-	IPv6               *bool              `json:"ipv6"`
-	TCPConcurrent      *bool              `json:"tcp-concurrent"`
-	ExternalController *string            `json:"external-controller"`
-	Secret             *string            `json:"secret"`
-	UnifiedDelay       *bool              `json:"unified-delay"`
-	Authentication     *[]string          `json:"authentication"`
-	GeoAutoUpdate      *bool              `json:"geo-auto-update"`
-	GeoUpdateInterval  *int               `json:"geo-update-interval"`
-	GeoXUrl            map[string]string  `json:"geox-url"`
-	SkipCertVerify     *bool              `json:"skip-cert-verify"`
+	Tun                   *tunSchema         `json:"tun"`
+	AllowLan              *bool              `json:"allow-lan"`
+	MixedPort             *int               `json:"mixed-port"`
+	FindProcessMode       *P.FindProcessMode `json:"find-process-mode"`
+	Mode                  *tunnel.TunnelMode `json:"mode"`
+	LogLevel              *log.LogLevel      `json:"log-level"`
+	IPv6                  *bool              `json:"ipv6"`
+	TCPConcurrent         *bool              `json:"tcp-concurrent"`
+	ExternalController    *string            `json:"external-controller"`
+	Secret                *string            `json:"secret"`
+	UnifiedDelay          *bool              `json:"unified-delay"`
+	Authentication        *[]string          `json:"authentication"`
+	GeoAutoUpdate         *bool              `json:"geo-auto-update"`
+	GeoUpdateInterval     *int               `json:"geo-update-interval"`
+	GeoXUrl               map[string]string  `json:"geox-url"`
+	SkipCertVerify        *bool              `json:"skip-cert-verify"`
+	TLSFragmentMode       *string            `json:"tls-fragment-mode"`
+	NewConnectionInterval *int64             `json:"new-connection-interval"`
 }
 
 type tunSchema struct {

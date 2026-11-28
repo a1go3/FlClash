@@ -8,23 +8,38 @@ UpdateParams updateParams(Ref ref) {
   final authentication = ref.watch(
     networkSettingProvider.select((state) => state.authentication),
   );
-  final checkCertificate = ref.watch(
-    appSettingProvider.select((state) => state.checkCertificate),
-  );
-  return ref.watch(
-    patchClashConfigProvider.select(
-      (state) => state.toUpdateParams(
-        bypassPrivateRoute: bypassPrivateRoute,
-        authentication: authentication.credentials,
-        skipCertVerify: !checkCertificate,
-      ),
-    ),
-  );
+  final (:checkCertificate, :tlsFragmentMode, :newConnectionInterval) = ref
+      .watch(
+        appSettingProvider.select(
+          (state) => (
+            checkCertificate: state.checkCertificate,
+            tlsFragmentMode: state.tlsFragmentMode,
+            newConnectionInterval: state.newConnectionInterval,
+          ),
+        ),
+      );
+  return ref
+      .watch(
+        patchClashConfigProvider.select(
+          (state) => state.toUpdateParams(
+            bypassPrivateRoute: bypassPrivateRoute,
+            authentication: authentication.credentials,
+            skipCertVerify: !checkCertificate,
+          ),
+        ),
+      )
+      .copyWith(
+        tlsFragmentMode: tlsFragmentMode,
+        newConnectionInterval: newConnectionInterval,
+      );
 }
 
 @riverpod
-({PatchClashConfig patchConfig, bool appendSystemDns}) setupPatch(Ref ref) {
+({PatchClashConfig patchConfig, bool appendSystemDns, AutoGroupProps autoGroup})
+setupPatch(Ref ref) {
   return (
+    // The Core adds the group only when it parses a config.
+    autoGroup: ref.watch(appSettingProvider.select((state) => state.autoGroup)),
     patchConfig: ref.watch(
       patchClashConfigProvider.select((state) => state.setupOnly),
     ),
@@ -192,6 +207,9 @@ SharedState sharedState(Ref ref) {
         crashlytics: state.crashlytics,
         testUrl: state.testUrl,
         checkCertificate: state.checkCertificate,
+        tlsFragmentMode: state.tlsFragmentMode,
+        newConnectionInterval: state.newConnectionInterval,
+        autoGroup: state.autoGroup,
       ),
     ),
   );
@@ -213,6 +231,9 @@ SharedState sharedState(Ref ref) {
       selectedMap: selectedMap,
       testUrl: testUrl,
       skipCertVerify: !appSetting.checkCertificate,
+      tlsFragmentMode: appSetting.tlsFragmentMode,
+      newConnectionInterval: appSetting.newConnectionInterval,
+      autoGroup: appSetting.autoGroup,
     ),
     vpnOptions: ref.watch(vpnOptionsProvider).value,
   );

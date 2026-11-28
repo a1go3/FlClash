@@ -53,6 +53,9 @@ class SetupAction extends _$SetupAction {
       selectedMap: selectedMap,
       testUrl: appSetting.testUrl,
       skipCertVerify: !appSetting.checkCertificate,
+      tlsFragmentMode: appSetting.tlsFragmentMode,
+      newConnectionInterval: appSetting.newConnectionInterval,
+      autoGroup: appSetting.autoGroup,
     );
   }
 
@@ -283,12 +286,18 @@ class SetupAction extends _$SetupAction {
         return;
       }
       final networkSetting = ref.read(networkSettingProvider);
+      final appSetting = ref.read(appSettingProvider);
       final message = await _core.updateConfig(
-        _effectivePatchConfig(patchConfig).toUpdateParams(
-          bypassPrivateRoute: networkSetting.bypassPrivateRoute,
-          authentication: networkSetting.authentication.credentials,
-          skipCertVerify: !ref.read(appSettingProvider).checkCertificate,
-        ),
+        _effectivePatchConfig(patchConfig)
+            .toUpdateParams(
+              bypassPrivateRoute: networkSetting.bypassPrivateRoute,
+              authentication: networkSetting.authentication.credentials,
+              skipCertVerify: !appSetting.checkCertificate,
+            )
+            .copyWith(
+              tlsFragmentMode: appSetting.tlsFragmentMode,
+              newConnectionInterval: appSetting.newConnectionInterval,
+            ),
       );
       if (message.isNotEmpty) throw MessageException(message);
     });
