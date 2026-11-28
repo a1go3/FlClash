@@ -1,4 +1,4 @@
-From 95319e3a51dd8fd06ff8a149d9007446f152a195 Mon Sep 17 00:00:00 2001
+From 0ad12e254e635992cb6e892dc312672a3f244ee1 Mon Sep 17 00:00:00 2001
 From: a1go3 <116062404+a1go3@users.noreply.github.com>
 Date: Fri, 27 Nov 2026 22:21:50 +0300
 Subject: [PATCH 5/6] feat(fallback): stay on a proxy until it fails and return
@@ -8,9 +8,9 @@ A provider filter freezes one server address and port, and a thawing port keeps 
 ---
  adapter/outboundgroup/fallback.go             |  14 +-
  adapter/outboundgroup/fallback_sticky.go      | 131 ++++++++++++++++++
- adapter/outboundgroup/fallback_sticky_test.go |  80 +++++++++++
+ adapter/outboundgroup/fallback_sticky_test.go |  83 +++++++++++
  component/dialguard/guard.go                  |  16 +++
- 4 files changed, 240 insertions(+), 1 deletion(-)
+ 4 files changed, 243 insertions(+), 1 deletion(-)
  create mode 100644 adapter/outboundgroup/fallback_sticky.go
  create mode 100644 adapter/outboundgroup/fallback_sticky_test.go
 
@@ -205,10 +205,10 @@ index 0000000..de6d7d1
 +}
 diff --git a/adapter/outboundgroup/fallback_sticky_test.go b/adapter/outboundgroup/fallback_sticky_test.go
 new file mode 100644
-index 0000000..ab83156
+index 0000000..d664d1c
 --- /dev/null
 +++ b/adapter/outboundgroup/fallback_sticky_test.go
-@@ -0,0 +1,80 @@
+@@ -0,0 +1,83 @@
 +package outboundgroup
 +
 +import (
@@ -217,6 +217,7 @@ index 0000000..ab83156
 +	"net/http/httptest"
 +	"sync/atomic"
 +	"testing"
++	"time"
 +
 +	C "github.com/metacubex/mihomo/constant"
 +	P "github.com/metacubex/mihomo/constant/provider"
@@ -259,6 +260,8 @@ index 0000000..ab83156
 +			_ = conn.Close()
 +			return
 +		}
++		// A check faster than a millisecond is recorded as delay 0, a failure.
++		time.Sleep(2 * time.Millisecond)
 +		w.WriteHeader(http.StatusNoContent)
 +	}))
 +	defer server.Close()

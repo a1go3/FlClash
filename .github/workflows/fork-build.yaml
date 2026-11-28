@@ -70,12 +70,9 @@ jobs:
         if: matrix.platform == 'macos' && matrix.arch == 'amd64'
         run: plutil -replace FLTEnableImpeller -bool NO macos/Runner/Info.plist
 
-      - name: Test the Go core fingerprints
-        working-directory: core
+      - name: Apply the fork's Core patches
         shell: bash
-        env:
-          CGO_ENABLED: 0
-        run: go test -count=1 -run TestBrowserFingerprintsOfferPostQuantumKeyShare -v .
+        run: bash .github/fork/apply.sh . --core-only
 
       - name: Setup
         run: dart setup.dart ${{ matrix.platform }} --env stable -v

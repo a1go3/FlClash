@@ -608,10 +608,13 @@ that every locale carries the same keys and has a display name.
 
 ## Fork Releases
 
-This fork (`a1go3/FlClash`) publishes releases as `pq-<upstream version>` from `.github/workflows/upstream-release.yaml`,
-started by hand. Release descriptions are written in Russian for the fork's users:
+This fork (`a1go3/FlClash`) publishes releases as `pq-<fork version>` from `.github/workflows/upstream-release.yaml`,
+started by hand. A release builds the upstream tag in `.github/fork/upstream-tag` with the fork's patches and stamps the
+app with the version in `.github/fork/version`, which moves on with every release so the in-app update check sees it.
+Release descriptions are written in Russian for the fork's users:
 
-- The description is `.github/fork/release-notes.md`; the workflow fills in `{{UPSTREAM_TAG}}` and `{{UPSTREAM_RELEASE}}`.
+- The description is `.github/fork/release-notes.md`; the workflow fills in `{{FORK_VERSION}}`, `{{UPSTREAM_TAG}}` and
+  `{{UPSTREAM_RELEASE}}`.
   It carries no upstream changelog block, so the in-app update dialog lists its `- ` lines.
 - Every change the fork ships, whether a patch under `.github/fork/patches` or `.github/fork/core-patches`, adds or
   updates a `- ` line there in Russian in the same commit, saying what the user notices. A change the fork drops

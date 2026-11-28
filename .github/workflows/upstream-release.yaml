@@ -26,6 +26,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       tag: ${{ steps.check.outputs.tag }}
+      release: ${{ steps.check.outputs.release }}
       build: ${{ steps.check.outputs.build }}
     steps:
       - name: Checkout the fork patch set
@@ -44,9 +45,11 @@ jobs:
           FORCE: ${{ inputs.force }}
         run: |
           tag="${INPUT_TAG:-$(tr -d '[:space:]' < .github/fork/upstream-tag)}"
+          release="pq-$(tr -d '[:space:]' < .github/fork/version)"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
-          if [[ "$FORCE" != 'true' ]] && gh release view "pq-${tag#v}" -R "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
-            echo "pq-${tag#v} already exists"
+          echo "release=$release" >> "$GITHUB_OUTPUT"
+          if [[ "$FORCE" != 'true' ]] && gh release view "$release" -R "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "$release already exists"
             echo 'build=false' >> "$GITHUB_OUTPUT"
           else
             echo "building $tag"
@@ -104,7 +107,12 @@ jobs:
           cache-dependency-path: core/go.sum
 
       - name: Apply fork changes
-        run: bash .fork/.github/fork/apply.sh .fork && rm -rf .fork
+        run: |
+          bash .fork/.github/fork/apply.sh .fork
+          version="$(tr -d '[:space:]' < .fork/.github/fork/version)+$(sed -n 's/^version: .*+//p' pubspec.yaml)"
+          sed "s/^version: .*/version: $version/" pubspec.yaml > pubspec.yaml.tmp
+          mv pubspec.yaml.tmp pubspec.yaml
+          rm -rf .fork
 
       - name: Setup Rust cache
         uses: Swatinem/rust-cache@v2
@@ -168,10 +176,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.check.outputs.tag }}
         run: |
-          release="pq-${TAG#v}"
+          release="${{ needs.check.outputs.release }}"
           find dist -type f ! -name '*-setup.exe' ! -name '*.dmg' -delete
           (cd dist && sha256sum ./* > SHA256SUMS)
           sed -e "s|{{UPSTREAM_TAG}}|$TAG|g" \
+            -e "s|{{FORK_VERSION}}|${release#pq-}|g" \
             -e "s|{{UPSTREAM_RELEASE}}|https://github.com/$UPSTREAM/releases/tag/$TAG|g" \
             .github/fork/release-notes.md > notes.md
           gh release delete "$release" -R "$GITHUB_REPOSITORY" --cleanup-tag --yes 2> /dev/null || true
@@ -181,5 +190,5 @@ jobs:
           gh release create "$release" ./dist/* \
             -R "$GITHUB_REPOSITORY" \
             --target "${{ github.ref_name }}" \
-            --title "FlClash ${TAG#v} (форк)" \
+            --title "FlClash ${release#pq-} (форк)" \
             --notes-file notes.md

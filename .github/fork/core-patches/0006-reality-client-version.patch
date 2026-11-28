@@ -1,4 +1,4 @@
-From 556622583cd34e2460529bc3b0809f81aa76e3d5 Mon Sep 17 00:00:00 2001
+From ae3090992a37c60c68b4429132740c2538c7c3ed Mon Sep 17 00:00:00 2001
 From: a1go3 <116062404+a1go3@users.noreply.github.com>
 Date: Fri, 27 Nov 2026 22:32:40 +0300
 Subject: [PATCH 6/6] feat(reality): report a configurable client version in
